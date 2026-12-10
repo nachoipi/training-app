@@ -6,15 +6,11 @@ import { InviteModel } from '../models/invite.model.js';
 import { transaction } from '../config/db.js';
 import { createToken, uid } from '../services/auth.service.js';
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const INVALID_INVITE = 'La invitación no es válida o ya venció.';
 
 export const login = async (req, res, next) => {
     try {
-        const { email, password } = req.body || {};
-        if (!email || !password) {
-            return res.status(400).json({ error: 'Email y contraseña son requeridos.' });
-        }
+        const { email, password } = req.body;
         const user = await UserModel.findByEmail(email);
         if (!user || !(await bcrypt.compare(password, user.password_hash))) {
             return res.status(401).json({ error: 'Credenciales incorrectas. Verificá tus datos.' });
@@ -58,19 +54,8 @@ export const getInvite = async (req, res, next) => {
 // the email is taken) the invite is NOT consumed.
 export const registerAthlete = async (req, res, next) => {
     try {
-        const { token, password } = req.body || {};
-        const name  = typeof req.body?.name  === 'string' ? req.body.name.trim()  : '';
-        const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
-        if (typeof token !== 'string' || !token) return res.status(400).json({ error: INVALID_INVITE });
-        if (!name || name.length > 120) {
-            return res.status(400).json({ error: 'El nombre es requerido (máx 120 caracteres).' });
-        }
-        if (!email || email.length > 255 || !EMAIL_RE.test(email)) {
-            return res.status(400).json({ error: 'Email inválido.' });
-        }
-        if (typeof password !== 'string' || password.length < 8 || password.length > 72) {
-            return res.status(400).json({ error: 'La contraseña debe tener entre 8 y 72 caracteres.' });
-        }
+        // Body already validated/trimmed by validate(registerAthleteSchema).
+        const { token, name, email, password } = req.body;
 
         const passwordHash = await bcrypt.hash(password, 10);
         const result = await transaction(async (client) => {

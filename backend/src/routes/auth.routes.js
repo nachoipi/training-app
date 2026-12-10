@@ -2,10 +2,15 @@ import { Router } from 'express';
 import { login, me, logout, getInvite, registerAthlete } from '../controllers/auth.controller.js';
 import { requireAuth } from '../middlewares/auth.middleware.js';
 import { rateLimit } from '../middlewares/rateLimit.middleware.js';
+import { validate } from '../middlewares/validate.middleware.js';
+import { loginSchema, registerAthleteSchema } from '../schemas/auth.schemas.js';
 
 const router = Router();
 
-router.post('/login',  login);
+// Credential-stuffing guard: max 10 attempts per minute per IP.
+const loginLimiter = rateLimit({ windowMs: 60 * 1000, max: 10 });
+
+router.post('/login',  loginLimiter, validate(loginSchema), login);
 router.get('/me',      requireAuth, me);
 router.post('/logout', logout);
 
@@ -13,6 +18,6 @@ router.post('/logout', logout);
 // otherwise; the signup route also runs bcrypt).
 const inviteLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30 });
 router.get('/invite/:token',     inviteLimiter, getInvite);
-router.post('/register-athlete', inviteLimiter, registerAthlete);
+router.post('/register-athlete', inviteLimiter, validate(registerAthleteSchema), registerAthlete);
 
 export default router;

@@ -4,9 +4,11 @@
 import { Router } from 'express';
 import { updateMe } from '../controllers/user.controller.js';
 import { requireAuth } from '../middlewares/auth.middleware.js';
+import { validate } from '../middlewares/validate.middleware.js';
+import { updateMeSchema } from '../schemas/auth.schemas.js';
 
 const router = Router();
 
-router.patch('/me', requireAuth, updateMe);
+router.patch('/me', requireAuth, validate(updateMeSchema), updateMe);
 
 export default router;

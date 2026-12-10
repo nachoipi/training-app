@@ -25,7 +25,8 @@ backend/src/
 ├── models/        Raw SQL via query helper (findAll, findById, create, update, remove)
 ├── controllers/   Request/response handlers
 ├── routes/        URL → controller wiring + auth middleware
-├── middlewares/   requireAuth, requireRole
+├── middlewares/   requireAuth, requireRole, rateLimit, validate (Zod)
+├── schemas/       Zod request schemas (auth.schemas.js)
 ├── services/      auth/token helpers (HS256 JWT via jsonwebtoken)
 ├── app.js         express() + middleware + routes
 └── server.js      app.listen()
@@ -65,7 +66,7 @@ the planned importer.
 
 ## Accounts
 
-Only the two test accounts below are seeded by `database/seed.sql`. Real trainer/athlete users are created through the app (signup or profile edit). The Login page autofill still offers `trainer@fitcore.com` / `nacho@fitcore.com` so you can register and reuse those addresses for realistic end-to-end testing.
+Only the two test accounts below are seeded by `database/seed.sql`. Real trainers are created via SQL, and athletes through a trainer's invitation link (`/invite/:token`). The Login page no longer lists or autofills any account.
 
 | Role    | Email                    | Password | Notes                |
 |---------|--------------------------|----------|----------------------|
@@ -90,6 +91,13 @@ Workflow order: **start-task → investigate → plan → testing → commit →
 ---
 
 ## Changelog
+
+### 2026-12-10 (Día 1: auth security)
+- **Added**: Zod request validation (`middlewares/validate.middleware.js` + `schemas/auth.schemas.js`) for `POST /api/auth/login`, `POST /api/auth/register-athlete` and `PATCH /api/users/me`; error messages and the `{ error }` shape are unchanged.
+- **Added**: `registerSchema` (strict, optional invite `token`, role never accepted from the body) for the upcoming `POST /api/auth/register`; not wired to a route yet.
+- **Added**: rate limit on `POST /api/auth/login` (10 req/min per IP).
+- **Removed**: demo/test accounts, passwords and autofill links from the Login page, and the "Continuar con Google" button.
+- **Docs**: `TODO.html` marks Día 1 tasks 1 and 3 done and adds the "Registro" group (free athlete signup, hidden coach signup, multi-coach link, coach catalogue, billing, pricing to define). New dependency: `zod`.
 
 ### 2026-11-17 (Fase 6: live training)
 - **Real-time clocks**: the session clock, the exercise stopwatch and the rest countdown count the real elapsed time (wall clock) instead of one second per tick, and catch up when the tab or phone comes back. The saved log also carries `clockSavedAt`, `clockKey` and `restTimer`, so reopening an in-progress session adds the time spent away and restores a running rest (pause is not persisted: time away counts).

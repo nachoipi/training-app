@@ -60,6 +60,7 @@ Copy `backend/.env.example` to `backend/.env` and set:
 - **`models/`**: Data layer — each model exports `findAll`, `findById`, `create`, `update`, `remove` (raw SQL via the `query` helper).
 - **`controllers/`**: Handle request/response, validate inputs, delegate to models, call `next(err)` on failure.
 - **`routes/`**: Mount auth middleware, define REST endpoints, connect to controllers.
+- **`middlewares/validate.middleware.js`** + **`schemas/`** (Zod): `validate(schema)` parses `req.body`, replaces it with the parsed value and answers 400 `{ error }` with the schema's Spanish message. Used on login, register-athlete and `PATCH /api/users/me`. `registerSchema` (strict; optional invite `token`; role never from the body) is ready for the future `POST /api/auth/register`. `POST /api/auth/login` is rate limited to 10 req/min per IP.
 - **`middlewares/auth.middleware.js`**: `requireAuth` (verifies Bearer token, sets `req.user`) and `requireRole(...roles)` (checks `req.user.role`).
 - **`services/auth.service.js`**: HS256 JSON Web Tokens via `jsonwebtoken`. Signed with `JWT_SECRET`; lifetime from `JWT_EXPIRES_IN` (default `7d`). Forged/tampered tokens are rejected with 401.
 - **`services/storage.service.js`**: Supabase Storage client (service-role key). Exposes `uploadVideo({path, buffer, contentType})` + `removeVideo(path)` and an `isConfigured()` guard so callers can degrade cleanly to 503 when env vars are missing.
@@ -144,7 +145,7 @@ Seeded credentials (from `database/seed.sql` — test users only):
 | Trainer | `test_trainer@fitcore.com` | `123456` | Seeded — testing only |
 | Athlete | `test_athlete@fitcore.com` | `123456` | Seeded — testing only (linked to the test trainer in `seed.sql`) |
 
-Real trainer/athlete accounts (`trainer@fitcore.com`, `nacho@fitcore.com`, etc.) are no longer seeded. There is no open signup: trainers exist only via SQL/seed, and athletes are created by following a trainer's invitation link (`/invite/:token`) or directly in SQL. Create them that way for realistic end-to-end testing. The Login page's autofill (`DEMO_HINTS` in `frontend/src/pages/Login.jsx`) still offers those addresses so devs can reuse them once created.
+Real trainer/athlete accounts (`trainer@fitcore.com`, `nacho@fitcore.com`, etc.) are no longer seeded. There is no open signup: trainers exist only via SQL/seed, and athletes are created by following a trainer's invitation link (`/invite/:token`) or directly in SQL. Create them that way for realistic end-to-end testing. The Login page shows no demo accounts, autofill or Google button.
 
 Exercises are no longer seeded either. The catalog is imported from a CSV/XLS file — see `database/migrations/exercises/README.md` for the spreadsheet format and the planned importer.
 
