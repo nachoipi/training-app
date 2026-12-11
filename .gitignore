@@ -6,3 +6,9 @@ dist/
 build/
 .vite/
 .vscode/settings.json
+
+# Local test database env (npm run dev:test)
+.env.test
+
+# Local-only data copies (real exercises dump for fitcore_test)
+database/local/

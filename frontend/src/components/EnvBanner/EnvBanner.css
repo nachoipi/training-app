@@ -1,0 +1,38 @@
+/* Local test DB banner (see index.jsx). --env-banner-h is 0 unless the banner
+   is showing, so these offsets are no-ops on Supabase / production. */
+:root { --env-banner-h: 0px; }
+html.has-env-banner { --env-banner-h: 28px; }
+
+.env-banner {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: var(--env-banner-h);
+    z-index: 5000;          /* above modals (1000) and inbox sheets (300) */
+    pointer-events: none;   /* never blocks a button underneath */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 12px;
+    background: #dc2626;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .02em;
+}
+.env-banner-text {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Push the in-flow layout down and shrink the full-height columns to match. */
+html.has-env-banner body { padding-top: var(--env-banner-h); }
+html.has-env-banner .sidebar,
+html.has-env-banner .main-content { height: calc(100vh - var(--env-banner-h)); }
+html.has-env-banner .top-bar { top: var(--env-banner-h); }
+html.has-env-banner .inbox-panel { top: calc(72px + var(--env-banner-h)); }
+@media (max-width: 768px) {
+    html.has-env-banner .inbox-panel { top: var(--env-banner-h); }
+    .env-banner-detail { display: none; }
+}

@@ -4,6 +4,7 @@ import Login from './pages/Login.jsx';
 import InviteSignup from './pages/InviteSignup.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import { isAuthenticated } from './services/authService.js';
+import EnvBanner from './components/EnvBanner/index.jsx';
 
 function RequireAuth({ children }) {
     return isAuthenticated() ? children : <Navigate to="/login" replace />;
@@ -11,6 +12,8 @@ function RequireAuth({ children }) {
 
 export default function App() {
     return (
+        <>
+        <EnvBanner />
         <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/invite/:token" element={<InviteSignup />} />
@@ -18,5 +21,6 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </>
     );
 }

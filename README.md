@@ -64,6 +64,35 @@ Exercises are no longer seeded. The catalog is imported from a CSV/XLS file —
 see `database/migrations/exercises/README.md` for the spreadsheet format and
 the planned importer.
 
+### 4. Local test database (`npm run dev:test`)
+
+`npm run dev` uses `backend/.env` (Supabase). For testing against a throwaway
+local Postgres instead (Homebrew `postgresql@17` on :5432):
+
+```bash
+cd backend
+cp .env.test.example .env.test   # set a JWT_SECRET; gitignored
+npm run db:test:reset            # creates fitcore_test: schema + seed + seed.test
+npm run dev:test                 # same API on :3000, reading .env.test
+```
+
+The boot log prints `DB: localhost/fitcore_test` (or the Supabase host), and the
+app shows a red "Base de datos de prueba local" banner on every screen
+(`.env.test` sets `APP_ENV=test`), so you always know which database you are on. `db:test:reset` only accepts a localhost
+URL and never reads `DATABASE_URL`, so it cannot wipe Supabase. Video uploads
+answer 503 locally (Supabase Storage is left unset). `database/seed.test.sql`
+adds a second coach (`test_trainer2@fitcore.com`), an athlete with two coaches
+(`test_athlete2@fitcore.com`) and a free athlete (`test_free@fitcore.com`), all
+with password `123456`, plus one plan per coach.
+
+The real exercise catalog is copied once from Supabase (read-only) into the
+gitignored `database/local/exercises.sql`, and `db:test:reset` loads it
+automatically when the file exists:
+
+```bash
+pg_dump "<supabase DATABASE_URL>" --data-only --table=public.exercises --no-owner -f database/local/exercises.sql
+```
+
 ## Accounts
 
 Only the two test accounts below are seeded by `database/seed.sql`. Real trainers are created via SQL, and athletes through a trainer's invitation link (`/invite/:token`). The Login page no longer lists or autofills any account.
@@ -91,6 +120,12 @@ Workflow order: **start-task → investigate → plan → testing → commit →
 ---
 
 ## Changelog
+
+### 2026-12-10 (multi-coach link + local test database)
+- **Added**: `athlete_professionals` (many-to-many athlete ↔ professional) replaces `users.trainer_id` (kept, unused). Each coach only lists/edits/publishes/archives/deletes the plans they created, and only sees/reviews those plans' session logs; another coach's plan answers 404. Athlete plan screens show the coach name; chat has one conversation per professional; session-completed notifications go only to the plan's coach.
+- **Added**: `POST /api/auth/invite/:token/accept` — a logged-in athlete accepts another coach's invitation (409 if already linked, 403 for trainers); Login returns to the invite page afterwards.
+- **Added**: `npm run dev:test` + `npm run db:test:reset` (local Postgres via `backend/.env.test`, `database/reset-test-db.sh`, `database/seed.test.sql`) a `DB:` line in the boot log, and a red banner on every screen while the API runs on the local test DB (`APP_ENV=test` → `GET /api/health` returns `testDb`; `components/EnvBanner`).
+- **Migration**: `database/migrations/2026-12-10_athlete_professionals.sql` (idempotent, backfills from `trainer_id`). Apply it on Supabase **before** deploying this backend.
 
 ### 2026-12-10 (Día 1: auth security)
 - **Added**: Zod request validation (`middlewares/validate.middleware.js` + `schemas/auth.schemas.js`) for `POST /api/auth/login`, `POST /api/auth/register-athlete` and `PATCH /api/users/me`; error messages and the `{ error }` shape are unchanged.
