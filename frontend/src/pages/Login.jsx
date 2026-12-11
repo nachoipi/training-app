@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { isAuthenticated, login as doLogin } from '../services/authService.js';
 import '../styles/login.css';
 
@@ -46,6 +46,10 @@ const IconUser = () => (
 );
 export default function Login() {
     const navigate = useNavigate();
+    // Where to go after login: back to an invitation page when it sent us here
+    // (only /invite/... paths, so this can't be used as an open redirect).
+    const from = useLocation().state?.from;
+    const afterLogin = typeof from === 'string' && /^\/invite\/[\w-]+$/.test(from) ? from : '/dashboard';
 
     // `role` drives the copy shown on the left panel and the demo credentials hint
     const [role,     setRole]     = useState('trainer');
@@ -88,7 +92,7 @@ export default function Login() {
             await doLogin(email, password);
             // Show success state briefly so the user gets visual feedback before navigation
             setSuccess(true);
-            setTimeout(() => navigate('/dashboard', { replace: true }), 600);
+            setTimeout(() => navigate(afterLogin, { replace: true }), 600);
         } catch (err) {
             setError(err.message || 'Credenciales incorrectas.');
         } finally {

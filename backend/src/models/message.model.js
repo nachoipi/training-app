@@ -2,17 +2,18 @@
 // rule that decides who may talk to whom. Used by chat.controller.js and the
 // inbox summary.
 //
-// Pairing rule: an athlete's trainer is `users.trainer_id`; a trainer's
-// athletes are the users linked to them. There is no fallback to "any trainer".
+// Pairing rule: an athlete and a professional may talk while they have an
+// active row in `athlete_professionals` (an athlete can have several). There is
+// no fallback to "any trainer".
 import { query } from '../config/db.js';
-import { UserModel } from './user.model.js';
+import { UserModel, linkedAthletesSql } from './user.model.js';
 
 const MSG_COLS = `id, sender_id AS "senderId", recipient_id AS "recipientId",
                   body, created_at AS "createdAt", read_at AS "readAt"`;
 
 export const MessageModel = {
-    // Trainer id paired with this athlete, or null when they are not linked yet.
-    trainerOfAthlete: (athleteId) => UserModel.trainerIdOf(athleteId),
+    // Professionals paired with this athlete ([] for a free athlete).
+    professionalsOfAthlete: (athleteId) => UserModel.professionalsOf(athleteId),
 
     // Single authorisation check used before reading/writing a thread.
     arePaired: (trainerId, athleteId) => UserModel.ownsAthlete(trainerId, athleteId),
@@ -32,7 +33,7 @@ export const MessageModel = {
            LEFT JOIN LATERAL (
                 SELECT COUNT(*) AS n FROM messages m
                  WHERE m.sender_id = u.id AND m.recipient_id = $1 AND m.read_at IS NULL) un ON true
-          WHERE u.role = 'athlete' AND u.trainer_id = $1
+          WHERE u.role = 'athlete' AND u.id IN ${linkedAthletesSql(1)}
           ORDER BY lm.created_at DESC NULLS LAST, u.name`, [trainerId]),
 
     // Messages between two users, oldest first. `afterId` makes polling cheap.

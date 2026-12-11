@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { login, me, logout, getInvite, registerAthlete } from '../controllers/auth.controller.js';
+import { login, me, logout, getInvite, registerAthlete, acceptInvite } from '../controllers/auth.controller.js';
 import { requireAuth } from '../middlewares/auth.middleware.js';
 import { rateLimit } from '../middlewares/rateLimit.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
@@ -19,5 +19,7 @@ router.post('/logout', logout);
 const inviteLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30 });
 router.get('/invite/:token',     inviteLimiter, getInvite);
 router.post('/register-athlete', inviteLimiter, validate(registerAthleteSchema), registerAthlete);
+// Existing (logged-in) athlete accepts a coach's invitation -> adds that coach.
+router.post('/invite/:token/accept', inviteLimiter, requireAuth, acceptInvite);
 
 export default router;

@@ -2,6 +2,8 @@
 -- Apply with: psql "$DATABASE_URL" -f database/schema.sql
 -- Portable across Supabase and GCP Cloud SQL for Postgres.
 
+DROP TABLE IF EXISTS athlete_professionals CASCADE;
+DROP TABLE IF EXISTS athlete_invites CASCADE;
 DROP TABLE IF EXISTS notifications  CASCADE;
 DROP TABLE IF EXISTS messages       CASCADE;
 DROP TABLE IF EXISTS session_logs   CASCADE;
@@ -18,14 +20,32 @@ CREATE TABLE users (
     role          VARCHAR(16)  NOT NULL CHECK (role IN ('trainer', 'athlete')),
     name          VARCHAR(120) NOT NULL,
     avatar        VARCHAR(8),
-    -- The athlete's own trainer (athletes only; NULL = not linked yet). Every
-    -- trainer-side query is scoped through this column.
+    -- DEPRECATED: replaced by athlete_professionals (migration
+    -- 2026-12-10_athlete_professionals.sql). No longer read or written by the
+    -- backend; kept until a later migration drops it.
     trainer_id    VARCHAR(32)  REFERENCES users(id) ON DELETE SET NULL,
     created_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
     CONSTRAINT chk_trainer_only_athletes CHECK (trainer_id IS NULL OR role = 'athlete')
 );
 
 CREATE INDEX idx_users_trainer ON users (trainer_id);
+
+-- Athlete <-> professional link (many-to-many). Source of truth for "who
+-- works with this athlete": an athlete can have several coaches (and later a
+-- nutritionist). Only status = 'active' grants access; 'pending' is reserved
+-- for the athlete -> coach request flow. Each coach only reaches the plans they
+-- created (planifications.created_by).
+CREATE TABLE athlete_professionals (
+    athlete_id      VARCHAR(32) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    professional_id VARCHAR(32) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind            VARCHAR(16) NOT NULL DEFAULT 'coach'  CHECK (kind   IN ('coach', 'nutritionist')),
+    status          VARCHAR(16) NOT NULL DEFAULT 'active' CHECK (status IN ('pending', 'active', 'ended')),
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (athlete_id, professional_id),
+    CONSTRAINT chk_professional_not_self CHECK (athlete_id <> professional_id)
+);
+
+CREATE INDEX idx_athlete_professionals_pro ON athlete_professionals (professional_id, status);
 
 -- Single-use invitation links a trainer hands to a not-yet-registered athlete.
 -- Only the sha256 of the random token is stored, never the token itself.
@@ -184,3 +204,4 @@ ALTER TABLE session_logs   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notifications  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE messages       ENABLE ROW LEVEL SECURITY;
 ALTER TABLE athlete_invites ENABLE ROW LEVEL SECURITY;
+ALTER TABLE athlete_professionals ENABLE ROW LEVEL SECURITY;

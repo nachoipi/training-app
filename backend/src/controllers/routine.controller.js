@@ -1,5 +1,5 @@
 // Routine handlers. A trainer reaches their own routines and those of their
-// athletes (users.trainer_id); anything else answers 404. Athletes: own only.
+// actively linked athletes (athlete_professionals); anything else answers 404. Athletes: own only.
 import { RoutineModel } from '../models/routine.model.js';
 import { UserModel } from '../models/user.model.js';
 

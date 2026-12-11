@@ -69,10 +69,11 @@ export const registerAthlete = async (req, res, next) => {
             if (dup.rowCount) throw Object.assign(new Error('dup'), { rollback: [409, 'Ese email ya está en uso.'] });
             const id = uid();
             const created = await client.query(
-                `INSERT INTO users (id, email, password_hash, role, name, avatar, trainer_id)
-                 VALUES ($1, $2, $3, 'athlete', $4, $5, $6)
+                `INSERT INTO users (id, email, password_hash, role, name, avatar)
+                 VALUES ($1, $2, $3, 'athlete', $4, $5)
                  RETURNING id, email, role, name, avatar`,
-                [id, email, passwordHash, name, name[0].toUpperCase(), invite.trainerId]);
+                [id, email, passwordHash, name, name[0].toUpperCase()]);
+            await UserModel.addCoachLink(id, invite.trainerId, client);
             await InviteModel.markUsedBy(client, invite.id, id);
             return { user: created.rows[0] };
         }).catch((err) => {
@@ -83,5 +84,40 @@ export const registerAthlete = async (req, res, next) => {
 
         if (result.error) return res.status(result.error[0]).json({ error: result.error[1] });
         res.status(201).json({ token: createToken(result.user), user: result.user });
+    } catch (err) { next(err); }
+};
+
+// POST /api/auth/invite/:token/accept (logged-in athlete). An athlete who
+// already has an account (free, or working with another coach) accepts a
+// coach's invitation: one transaction claims the invite and creates the active
+// coach link. If anything fails the invite is NOT consumed.
+export const acceptInvite = async (req, res, next) => {
+    try {
+        const me = await UserModel.findById(req.user.userId);
+        if (!me || me.role !== 'athlete') {
+            return res.status(403).json({ error: 'Solo un atleta puede aceptar una invitación.' });
+        }
+        const result = await transaction(async (client) => {
+            const invite = await InviteModel.claim(client, req.params.token);
+            if (!invite) return { error: [404, INVALID_INVITE] };
+            if (invite.email && invite.email.toLowerCase() !== me.email.toLowerCase()) {
+                throw Object.assign(new Error('email-mismatch'), { rollback: [400, 'Esta invitación es para otro email.'] });
+            }
+            const linked = await client.query(
+                `SELECT 1 FROM athlete_professionals
+                  WHERE athlete_id = $1 AND professional_id = $2 AND status = 'active'`, [me.id, invite.trainerId]);
+            if (linked.rowCount) {
+                throw Object.assign(new Error('already-linked'), { rollback: [409, 'Ya trabajás con este entrenador.'] });
+            }
+            await UserModel.addCoachLink(me.id, invite.trainerId, client);
+            await InviteModel.markUsedBy(client, invite.id, me.id);
+            const trainer = await client.query(`SELECT name FROM users WHERE id = $1`, [invite.trainerId]);
+            return { trainerName: trainer.rows[0]?.name ?? '' };
+        }).catch((err) => {
+            if (err.rollback) return { error: err.rollback };
+            throw err;
+        });
+        if (result.error) return res.status(result.error[0]).json({ error: result.error[1] });
+        res.json({ trainerName: result.trainerName });
     } catch (err) { next(err); }
 };

@@ -35,6 +35,11 @@ export async function registerAthlete({ token, name, email, password }) {
     return data;
 }
 
+// Logged-in athlete accepts a coach's invitation (adds that coach to their
+// professionals) -> { trainerName }. No new token: the link is read from the DB.
+export const acceptInvite = (token) =>
+    apiFetch(`${AUTH_INVITE}/${encodeURIComponent(token)}/accept`, { method: 'POST' });
+
 export async function logout() {
     try { await apiFetch(AUTH_LOGOUT, { method: 'POST' }); } catch {}
     localStorage.removeItem(TOKEN_KEY);

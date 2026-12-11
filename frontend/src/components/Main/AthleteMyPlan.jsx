@@ -9,7 +9,7 @@
 import React, { useState, useEffect } from 'react';
 import { Icon } from '../Icon/index.jsx';
 import { useIsDesktop } from '../../hooks/useIsDesktop.js';
-import { formatCarga, collapseUnilateral, visibleInPlan, restLabel, blockTitles, isPlanArchivedForAthlete } from '../../utils/helpers.js';
+import { formatCarga, collapseUnilateral, visibleInPlan, restLabel, blockTitles, isPlanArchivedForAthlete, planTitle } from '../../utils/helpers.js';
 import { PlanFold } from './PlanFold.jsx';
 import { SectionTitle } from '../TopBar/SectionTitle.jsx';
 
@@ -187,11 +187,11 @@ export function AthleteMyPlan({ planifications, sessionLogs = [], onOpenSession 
                         l => l.planId === plan.id && l.week === w + 1 && l.dayNumber === day.dayNumber && l.completed
                     );
                     const Wrapper = archived ? PlanFold : React.Fragment;
-                    const wrapperProps = archived ? { name: plan.name } : {};
+                    const wrapperProps = archived ? { name: planTitle(plan) } : {};
                     return (
                         <Wrapper key={plan.id} {...wrapperProps}>
                         <div className="plan-sessions-group">
-                            {!archived && <div className="plan-stack-title">{plan.name}</div>}
+                            {!archived && <div className="plan-stack-title">{planTitle(plan)}</div>}
                             {/* One render for every viewport: weeks are stacked rows; each week lays
                                 its days out as columns on desktop (see planification.css). */}
                             <div className="plan-stack-weeks" style={{ '--weeks': plan.weeks }}>

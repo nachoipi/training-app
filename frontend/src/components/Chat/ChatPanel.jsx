@@ -1,7 +1,8 @@
 // Chat centre popover (desktop) / full-screen sheet (mobile), opened from the
 // TopBar chat button. Trainers see a conversation list (their athletes) and
-// then a thread; athletes go straight to the thread with their trainer, or an
-// empty state when they have no plan yet (= no trainer). Text only, max 1000
+// then a thread. Athletes see a list of their professionals when they have
+// more than one, go straight to the thread when they have exactly one, or get
+// an empty state when they have none (free athlete). Text only, max 1000
 // chars. The open thread polls every THREAD_POLL_MS (only while mounted/open);
 // opening a thread marks the incoming messages as read.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -36,8 +37,8 @@ export function ChatPanel({ open, user, count, onClose, onChanged }) {
             .then(r => {
                 setConvs(r.data);
                 setConvsLoaded(true);
-                // Athletes have exactly one possible thread: open it directly.
-                if (!isTrainer && r.data[0]) setPeer(p => p ?? r.data[0]);
+                // An athlete with a single professional has one possible thread: open it directly.
+                if (!isTrainer && r.data.length === 1) setPeer(p => p ?? r.data[0]);
             })
             .catch(() => setConvsLoaded(true));
     }, [open, count, isTrainer]);
@@ -97,11 +98,13 @@ export function ChatPanel({ open, user, count, onClose, onChanged }) {
     function backToList() { setPeer(null); setMessages([]); onChanged(); }
 
     if (!open) return null;
-    const showList = isTrainer && !peer;
+    // Trainers always pick from a list; athletes only when they have several professionals.
+    const multiThread = isTrainer || convs.length > 1;
+    const showList = multiThread && !peer;
     return (
         <aside className="inbox-panel chat-panel" ref={ref} role="dialog" aria-label="Chat">
             <header className="inbox-panel-head">
-                {isTrainer && peer && (
+                {multiThread && peer && (
                     <button type="button" className="inbox-icon-btn" onClick={backToList} aria-label="Volver">
                         <Icon name="chevron-left" size={20} />
                     </button>
@@ -115,7 +118,7 @@ export function ChatPanel({ open, user, count, onClose, onChanged }) {
             {showList && (
                 <div className="inbox-panel-body">
                     {convsLoaded && convs.length === 0 && (
-                        <p className="inbox-empty">Todavía no tenés alumnos con un plan asignado.</p>
+                        <p className="inbox-empty">{isTrainer ? 'Todavía no tenés alumnos con un plan asignado.' : 'Todavía no tenés un entrenador asignado.'}</p>
                     )}
                     {convs.map(c => (
                         <button type="button" key={c.id} className="chat-conv" onClick={() => setPeer(c)}>
@@ -133,7 +136,7 @@ export function ChatPanel({ open, user, count, onClose, onChanged }) {
                 </div>
             )}
 
-            {!isTrainer && convsLoaded && !peer && (
+            {!isTrainer && convsLoaded && convs.length === 0 && (
                 <div className="inbox-panel-body">
                     <p className="inbox-empty">Todavía no tenés un entrenador asignado.</p>
                 </div>

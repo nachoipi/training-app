@@ -1,9 +1,11 @@
 // Public signup page opened from a trainer's invitation link (/invite/:token).
-// Validates the token, shows who invited the athlete, and creates the athlete's
-// own profile already linked to that trainer. Reuses the Login page styles.
+// Validates the token, shows who invited the athlete, and either creates the
+// athlete's own profile already linked to that trainer or, for an athlete who is
+// already logged in, adds that trainer to their coaches ("Aceptar invitación").
+// "Ya tengo cuenta" logs in and comes back here. Reuses the Login page styles.
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { getInvite, registerAthlete } from '../services/authService.js';
+import { getInvite, registerAthlete, acceptInvite, isAuthenticated, getCurrentUser } from '../services/authService.js';
 import '../styles/login.css';
 
 export default function InviteSignup() {
@@ -19,6 +21,9 @@ export default function InviteSignup() {
     const [showPass, setShowPass] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    // Who is already logged in on this browser (null = nobody).
+    const current = isAuthenticated() ? getCurrentUser() : null;
+    const backHere = { from: `/invite/${token}` };
 
     useEffect(() => {
         getInvite(token)
@@ -43,6 +48,19 @@ export default function InviteSignup() {
             navigate('/dashboard', { replace: true });
         } catch (err) {
             setError(err.message || 'No pudimos crear tu cuenta.');
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    async function handleAccept() {
+        setError('');
+        setLoading(true);
+        try {
+            await acceptInvite(token);
+            navigate('/dashboard', { replace: true });
+        } catch (err) {
+            setError(err.message || 'No pudimos aceptar la invitación.');
         } finally {
             setLoading(false);
         }
@@ -77,7 +95,31 @@ export default function InviteSignup() {
                         </>
                     )}
 
-                    {status === 'ready' && (
+                    {status === 'ready' && current && (
+                        <>
+                            <div className="login-header fade-in">
+                                <span className="login-label">Invitación de {invite.trainerName}</span>
+                                <h2 className="login-title">Hola,<br/><span className="muted">{current.name}</span></h2>
+                            </div>
+                            {error && <div className="error-msg"><span>{error}</span></div>}
+                            {current.role === 'athlete' ? (
+                                <>
+                                    <p className="hero-sub">
+                                        {invite.trainerName} te invitó a entrenar con su planificación. Se suma a tus entrenadores actuales.
+                                    </p>
+                                    <button type="button" className="btn-login" disabled={loading} onClick={handleAccept}>
+                                        {loading ? <span className="spinner"/> : 'Aceptar invitación'}
+                                    </button>
+                                </>
+                            ) : (
+                                <div className="error-msg">
+                                    <span>Esta invitación es para un atleta. Cerrá sesión como entrenador para usarla.</span>
+                                </div>
+                            )}
+                        </>
+                    )}
+
+                    {status === 'ready' && !current && (
                         <>
                             <div className="login-header fade-in">
                                 <span className="login-label">Invitación de {invite.trainerName}</span>
@@ -120,7 +162,7 @@ export default function InviteSignup() {
                                 </button>
                             </form>
                             <div className="login-footer">
-                                <Link to="/login" className="forgot-link">Ya tengo cuenta</Link>
+                                <Link to="/login" state={backHere} className="forgot-link">Ya tengo cuenta · Iniciar sesión y aceptar</Link>
                             </div>
                         </>
                     )}

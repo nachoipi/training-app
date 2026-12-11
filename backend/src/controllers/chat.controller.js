@@ -1,20 +1,26 @@
 // Request handlers for /api/chat: conversation list, thread, send and
-// mark-read for the 1-to-1 trainer/athlete chat. Authorisation is the pairing
-// rule in MessageModel.arePaired (athlete's trainer = users.trainer_id);
-// anything outside a valid pair is a 403.
+// mark-read for the 1-to-1 professional/athlete chat. Authorisation is the
+// pairing rule in MessageModel.arePaired (an active athlete_professionals row);
+// an athlete can talk to each of their professionals. Anything outside a valid
+// pair is a 403.
 import { MessageModel } from '../models/message.model.js';
 import { query } from '../config/db.js';
 
 const MAX_BODY = 1000;
 
 // Resolves the other side of a thread for the caller, or null if not allowed.
-// Trainers pass the athlete id; athletes always talk to their own trainer.
+// Trainers pass the athlete id; athletes pass one of their professionals' ids
+// (or nothing when they have exactly one, for older clients).
 async function resolvePeer(user, withUserId) {
     if (user.role === 'trainer') {
         if (!withUserId) return null;
         return (await MessageModel.arePaired(user.userId, withUserId)) ? withUserId : null;
     }
-    return MessageModel.trainerOfAthlete(user.userId);
+    if (!withUserId) {
+        const pros = await MessageModel.professionalsOfAthlete(user.userId);
+        return pros.length === 1 ? pros[0].id : null;
+    }
+    return (await MessageModel.arePaired(withUserId, user.userId)) ? withUserId : null;
 }
 
 export const getConversations = async (req, res, next) => {
@@ -22,13 +28,24 @@ export const getConversations = async (req, res, next) => {
         if (req.user.role === 'trainer') {
             return res.json({ data: await MessageModel.conversationsForTrainer(req.user.userId) });
         }
-        const trainerId = await MessageModel.trainerOfAthlete(req.user.userId);
-        if (!trainerId) return res.json({ data: [] });
-        const [trainer] = await query(`SELECT id, name, avatar FROM users WHERE id = $1`, [trainerId]);
-        const unread = await query(
-            `SELECT COUNT(*)::int AS n FROM messages WHERE sender_id = $1 AND recipient_id = $2 AND read_at IS NULL`,
-            [trainerId, req.user.userId]);
-        res.json({ data: trainer ? [{ ...trainer, unread: unread[0].n }] : [] });
+        // One conversation per active professional, with last message + unread
+        // count (same shape as the trainer list); most recent activity first.
+        const pros = await MessageModel.professionalsOfAthlete(req.user.userId);
+        const data = await Promise.all(pros.map(async (p) => {
+            const [unread, last] = await Promise.all([
+                query(`SELECT COUNT(*)::int AS n FROM messages
+                        WHERE sender_id = $1 AND recipient_id = $2 AND read_at IS NULL`, [p.id, req.user.userId]),
+                query(`SELECT body, created_at, sender_id FROM messages
+                        WHERE (sender_id = $1 AND recipient_id = $2) OR (sender_id = $2 AND recipient_id = $1)
+                        ORDER BY id DESC LIMIT 1`, [p.id, req.user.userId]),
+            ]);
+            return {
+                ...p, unread: unread[0].n,
+                lastBody: last[0]?.body ?? null, lastAt: last[0]?.created_at ?? null, lastSenderId: last[0]?.sender_id ?? null,
+            };
+        }));
+        data.sort((x, y) => (y.lastAt ? new Date(y.lastAt) : 0) - (x.lastAt ? new Date(x.lastAt) : 0));
+        res.json({ data });
     } catch (err) { next(err); }
 };
 

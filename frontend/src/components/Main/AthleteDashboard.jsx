@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { Icon } from '../Icon/index.jsx';
-import { formatDate, visibleInPlan, carriedExerciseFeedback } from '../../utils/helpers.js';
+import { formatDate, visibleInPlan, carriedExerciseFeedback, planTitle } from '../../utils/helpers.js';
 import { DayOverview } from './DayOverview.jsx';
 import '../../styles/athlete-dashboard.css';
 import { SectionTitle } from '../TopBar/SectionTitle.jsx';
@@ -98,7 +98,7 @@ export function AthleteDashboard({ user, planifications = [], sessionLogs = [], 
             {header}
 
             <div className="dash-hero">
-                <div className="dash-hero-label">{plan.name}</div>
+                <div className="dash-hero-label">{planTitle(plan)}</div>
                 {next ? (
                     <>
                         <div className="dash-hero-title">Próxima sesión: Semana {next.week} · Día {next.day.dayNumber}</div>

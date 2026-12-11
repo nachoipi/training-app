@@ -1,4 +1,5 @@
 import { uid } from '../services/auth.service.js';
+import { linkedAthletesSql } from './user.model.js';
 import { query } from '../config/db.js';
 
 const SELECT = `
@@ -10,15 +11,17 @@ const SELECT = `
            week_days  AS "weekDays",
            status,
            archived_at AS "archivedAt",
-           created_at AS "createdAt"
+           created_at AS "createdAt",
+           (SELECT u.name FROM users u WHERE u.id = planifications.created_by) AS "coachName"
       FROM planifications`;
 
 export const PlanificationModel = {
-    // Trainers only see plans of their own athletes (users.trainer_id).
+    // Trainers only see the plans THEY created, for athletes still actively
+    // linked to them (an athlete's other coaches never see these plans).
     findAll: async ({ athleteId, isTrainer, trainerId } = {}) => {
         if (isTrainer) {
             return query(
-                `${SELECT} WHERE athlete_id IN (SELECT id FROM users WHERE trainer_id = $1)
+                `${SELECT} WHERE created_by = $1 AND athlete_id IN ${linkedAthletesSql(1)}
                   ORDER BY created_at DESC`, [trainerId]);
         }
         // Athletes never see drafts.

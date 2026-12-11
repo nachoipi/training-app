@@ -1,14 +1,19 @@
 // Request handlers for /api/planifications: list (role-scoped), create, update,
 // publish, delete. New plans are drafts (invisible to the athlete); publishing
 // notifies the athlete (notify.service.js), and later edits of a published plan
-// notify again, collapsed to one unread entry per plan. Trainers only reach plans of their own athletes
-// (users.trainer_id); a foreign id answers 404 so ids cannot be probed.
+// notify again, collapsed to one unread entry per plan. A trainer only reaches the plans THEY created,
+// for athletes actively linked to them (athlete_professionals); another coach's plan for the same
+// athlete answers 404 like any foreign id, so ids cannot be probed.
 import { PlanificationModel } from '../models/planification.model.js';
 import { UserModel } from '../models/user.model.js';
 import { notifyPlanChange } from '../services/notify.service.js';
 import { SessionLogModel } from '../models/sessionLog.model.js';
 import { changedDays, lockedDayViolations } from '../services/planDiff.service.js';
 import { enrichPlanifications } from '../services/planification.enrich.service.js';
+
+// Per-coach ownership: the plan's author AND still linked to its athlete.
+const ownsPlan = async (user, plan) =>
+    !!plan && plan.createdBy === user.userId && UserModel.ownsAthlete(user.userId, plan.athleteId);
 
 export const getPlanifications = async (req, res, next) => {
     try {
@@ -44,7 +49,7 @@ export const createPlanification = async (req, res, next) => {
 export const updatePlanification = async (req, res, next) => {
     try {
         const existing = await PlanificationModel.findById(req.params.id);
-        if (!existing || !(await UserModel.ownsAthlete(req.user.userId, existing.athleteId))) {
+        if (!(await ownsPlan(req.user, existing))) {
             return res.status(404).json({ error: 'Planificación no encontrada' });
         }
         // Mass-assignment guard: authorship never changes, and moving a plan to
@@ -82,7 +87,7 @@ export const updatePlanification = async (req, res, next) => {
 export const publishPlanification = async (req, res, next) => {
     try {
         const existing = await PlanificationModel.findById(req.params.id);
-        if (!existing || !(await UserModel.ownsAthlete(req.user.userId, existing.athleteId))) {
+        if (!(await ownsPlan(req.user, existing))) {
             return res.status(404).json({ error: 'Planificación no encontrada' });
         }
         // Idempotent: publishing an already published plan changes nothing and stays silent.
@@ -98,7 +103,7 @@ export const publishPlanification = async (req, res, next) => {
 export const archivePlanification = async (req, res, next) => {
     try {
         const existing = await PlanificationModel.findById(req.params.id);
-        if (!existing || !(await UserModel.ownsAthlete(req.user.userId, existing.athleteId))) {
+        if (!(await ownsPlan(req.user, existing))) {
             return res.status(404).json({ error: 'Planificación no encontrada' });
         }
         if (typeof req.body?.archived !== 'boolean') return res.status(400).json({ error: 'archived debe ser true o false' });
@@ -111,7 +116,7 @@ export const archivePlanification = async (req, res, next) => {
 export const deletePlanification = async (req, res, next) => {
     try {
         const existing = await PlanificationModel.findById(req.params.id);
-        if (!existing || !(await UserModel.ownsAthlete(req.user.userId, existing.athleteId))) {
+        if (!(await ownsPlan(req.user, existing))) {
             return res.status(404).json({ error: 'Planificación no encontrada' });
         }
         const ok = await PlanificationModel.remove(req.params.id);

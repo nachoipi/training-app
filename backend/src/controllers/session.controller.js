@@ -1,5 +1,5 @@
 // Session handlers. A trainer sees/deletes sessions of themselves and of their
-// own athletes (users.trainer_id); anything else answers 404.
+// actively linked athletes (athlete_professionals); anything else answers 404.
 import { SessionModel } from '../models/session.model.js';
 import { RoutineModel } from '../models/routine.model.js';
 import { UserModel } from '../models/user.model.js';

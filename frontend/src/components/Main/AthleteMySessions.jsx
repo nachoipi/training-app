@@ -1,7 +1,7 @@
 import React from 'react';
 import { SectionTitle } from '../TopBar/SectionTitle.jsx';
 import { PlanFold } from './PlanFold.jsx';
-import { isPlanArchivedForAthlete } from '../../utils/helpers.js';
+import { isPlanArchivedForAthlete, planTitle } from '../../utils/helpers.js';
 
 export function AthleteMySessions({ planifications, sessionLogs, onOpenSession }) {
     function isCompleted(planId, week, dayNumber) {
@@ -19,9 +19,9 @@ export function AthleteMySessions({ planifications, sessionLogs, onOpenSession }
                     const archived = isPlanArchivedForAthlete(plan, sessionLogs);
                     const Wrapper = archived ? PlanFold : React.Fragment;
                     return (
-                    <Wrapper key={plan.id} {...(archived ? { name: plan.name } : {})}>
+                    <Wrapper key={plan.id} {...(archived ? { name: planTitle(plan) } : {})}>
                     <div className="plan-sessions-group">
-                        {!archived && <div className="plan-sessions-group-title">{plan.name}</div>}
+                        {!archived && <div className="plan-sessions-group-title">{planTitle(plan)}</div>}
                         <div className="assigned-routines-list">
                             {Array.from({ length: plan.weeks }, (_, w) => (
                                 (plan.weekDays?.[w] ?? plan.days ?? []).map(day => {

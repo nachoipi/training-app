@@ -3,7 +3,8 @@
 // reviewed with a comment.
 // Sits between sessionLog.routes.js and sessionLog.model.js; also raises the
 // "session completed" / "session reviewed" notifications (notify.service.js).
-// Trainers only see/review logs of their own athletes (users.trainer_id).
+// Trainers only see/review logs of the plans they created, for athletes actively
+// linked to them (athlete_professionals); another coach's plan answers 404.
 import { SessionLogModel } from '../models/sessionLog.model.js';
 import { PlanificationModel } from '../models/planification.model.js';
 import { UserModel } from '../models/user.model.js';
@@ -58,9 +59,10 @@ export const saveSessionLog = async (req, res, next) => {
         const prev = await SessionLogModel.find({ athleteId: log.athleteId, planId, week, dayNumber });
         const saved = await SessionLogModel.upsert(log);
         if (!prev?.payload?.completed && saved.payload?.completed) {
-            // Notify only the athlete's own trainer, never every trainer.
-            const trainerId = await UserModel.trainerIdOf(req.user.userId);
-            if (trainerId) {
+            // Notify only the coach who owns this plan (not the athlete's other
+            // professionals), and only while they are still linked.
+            const trainerId = plan.createdBy;
+            if (trainerId && await UserModel.ownsAthlete(trainerId, req.user.userId)) {
                 await notifySessionCompleted({
                     trainerId, athleteName: req.user.name ?? 'Un atleta',
                     planName: plan.name, planId, week, dayNumber,
@@ -116,9 +118,9 @@ export const reviewSessionLog = async (req, res, next) => {
         if (exerciseFeedback !== undefined && !Array.isArray(exerciseFeedback)) {
             return res.status(400).json({ error: 'exerciseFeedback debe ser una lista' });
         }
-        // Ownership comes from the plan's athlete; anything foreign is a 404.
+        // Only the plan's own coach (still linked to its athlete); anything foreign is a 404.
         const plan = await PlanificationModel.findById(planId);
-        if (!plan || !(await UserModel.ownsAthlete(req.user.userId, plan.athleteId))) {
+        if (!plan || plan.createdBy !== req.user.userId || !(await UserModel.ownsAthlete(req.user.userId, plan.athleteId))) {
             return res.status(404).json({ error: 'Sesión no encontrada' });
         }
         const prev = await SessionLogModel.find({ athleteId: plan.athleteId, planId, week, dayNumber });
