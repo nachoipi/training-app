@@ -121,6 +121,11 @@ Workflow order: **start-task → investigate → plan → testing → commit →
 
 ## Changelog
 
+### 2026-12-14 (input validation)
+- **Added**: Zod validation for session saves (`POST /api/session-logs`, unknown fields kept), Registro entries (`POST /api/sessions`) and the `days` filter of `/api/stats`.
+- **Fixed**: server errors no longer send internal error text to the browser; malformed or oversized requests answer "Solicitud inválida."
+- **Fixed**: "+ Registrar Sesión" no longer turns the app blank (the intensity buttons now show their icon and label).
+
 ### 2026-12-14 (signup: free athletes and coaches)
 - **Added**: `POST /api/auth/register` + `/athlete-signup` page (linked from Login): free athlete signup, or invited athlete when a `token` is sent. The role is never taken from the body.
 - **Added**: coach signup — `/coach-signup` (linked from the Login trainer tab) + `POST /api/auth/register-coach`, guarded by `TRAINER_SIGNUP_CODE` (empty = disabled). Set it in Render to enable it.

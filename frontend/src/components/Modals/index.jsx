@@ -303,7 +303,7 @@ export function ModalSession({ open, routines, onClose, onSave }) {
                                     className={`intensity-btn ${intensity === v ? 'active' : ''}`}
                                     onClick={() => setIntensity(v)}
                                 >
-                                    {INTENSITY_LABELS[v]}
+                                    <Icon name={INTENSITY_LABELS[v].icon} size={14} /> {INTENSITY_LABELS[v].label}
                                 </button>
                             ))}
                         </div>

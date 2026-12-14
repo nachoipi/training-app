@@ -19,7 +19,6 @@ export const getSessions = async (req, res, next) => {
 export const createSession = async (req, res, next) => {
     try {
         const { date, routineId, duration, notes, intensity } = req.body;
-        if (!date) return res.status(400).json({ error: 'date es requerido' });
         const found = routineId ? await RoutineModel.findById(routineId) : null;
         // Only the caller's own routine may name the session (no id probing).
         const routine = found && found.userId === req.user.userId ? found : null;
