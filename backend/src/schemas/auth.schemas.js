@@ -24,6 +24,15 @@ export const registerSchema = z.strictObject({
 // Invite-only variant used by POST /api/auth/register-athlete (token required).
 export const registerAthleteSchema = registerSchema.required({ token: true });
 
+// Coach signup (POST /api/auth/register-coach). Needs the shared
+// TRAINER_SIGNUP_CODE; strict, so role/other keys are rejected.
+export const registerCoachSchema = z.strictObject({
+    name,
+    email,
+    password: newPassword,
+    code: z.string({ error: 'El código de registro es requerido.' }).trim().min(1, 'El código de registro es requerido.').max(200, 'Código inválido.'),
+});
+
 export const updateMeSchema = z.object({
     name,
     email,

@@ -3,6 +3,7 @@ import multer from 'multer';
 import { getSessionLogs, saveSessionLog, reviewSessionLog, discardSessionLog } from '../controllers/sessionLog.controller.js';
 import { uploadExerciseVideo, deleteExerciseVideo } from '../controllers/sessionLogVideo.controller.js';
 import { requireAuth, requireRole } from '../middlewares/auth.middleware.js';
+import { requireCoach } from '../middlewares/coach.middleware.js';
 
 // Memory storage + 50MB cap — athletes record short form-check clips. 50MB
 // covers ~60s of 1080p H.264 or a moderate 4K clip while keeping uploads fast
@@ -22,6 +23,8 @@ const videoUpload = multer({
 const router = Router();
 
 router.use(requireAuth);
+// Free athletes (no coach) have no plans, sessions or Registro.
+router.use(requireCoach);
 router.get('/',  getSessionLogs);
 router.post('/', requireRole('athlete'), saveSessionLog);
 // Athlete discards a session still in progress (deletes its log; completed ones answer 409).

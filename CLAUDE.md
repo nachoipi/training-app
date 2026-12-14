@@ -55,6 +55,7 @@ Copy `backend/.env.example` to `backend/.env` and set:
 - `PORT=3000` — defaults to 3000
 - `JWT_SECRET` — **required**; the backend refuses to boot without it
 - `JWT_EXPIRES_IN` — token lifetime (default `7d`)
+- `TRAINER_SIGNUP_CODE` — shared code for the coach signup (optional; empty disables it)
 - `SUPABASE_URL` — Supabase project URL (optional; needed for athlete video uploads)
 - `SUPABASE_SERVICE_ROLE_KEY` — service-role JWT for Storage (never expose to the frontend)
 - `SUPABASE_VIDEO_BUCKET` — Storage bucket for athlete-recorded exercise clips (defaults to `exercise-videos`). When any of the three are missing, `POST /api/session-logs/video` responds 503 instead of crashing at boot.
@@ -69,7 +70,9 @@ Copy `backend/.env.example` to `backend/.env` and set:
 - **`models/`**: Data layer — each model exports `findAll`, `findById`, `create`, `update`, `remove` (raw SQL via the `query` helper).
 - **`controllers/`**: Handle request/response, validate inputs, delegate to models, call `next(err)` on failure.
 - **`routes/`**: Mount auth middleware, define REST endpoints, connect to controllers.
-- **`middlewares/validate.middleware.js`** + **`schemas/`** (Zod): `validate(schema)` parses `req.body`, replaces it with the parsed value and answers 400 `{ error }` with the schema's Spanish message. Used on login, register-athlete and `PATCH /api/users/me`. `registerSchema` (strict; optional invite `token`; role never from the body) is ready for the future `POST /api/auth/register`. `POST /api/auth/login` is rate limited to 10 req/min per IP.
+- **`middlewares/validate.middleware.js`** + **`schemas/`** (Zod): `validate(schema)` parses `req.body`, replaces it with the parsed value and answers 400 `{ error }` with the schema's Spanish message. Used on login, register-athlete and `PATCH /api/users/me`. `registerSchema` / `registerCoachSchema` (strict; role never from the body) guard the two signup routes. `POST /api/auth/login` is rate limited to 10 req/min per IP.
+- **Signup** (`auth.controller.js`): `POST /api/auth/register` creates athletes only (free, or invited when `token` is present; 10 req/min per IP). `POST /api/auth/register-coach` creates trainers and needs `TRAINER_SIGNUP_CODE` (constant-time compare, 10 per 15 min; 404 when unset); its page `/coach-signup` is linked from the Login trainer tab (athlete tab links `/athlete-signup`). Both frontend routes are `pages/Signup.jsx`.
+- **`middlewares/coach.middleware.js`** (`requireCoach`, after `requireAuth`): a free athlete (no active `athlete_professionals` row, `UserModel.hasCoach`) gets 403 `{ code: 'COACH_REQUIRED' }` on `/api/planifications`, `/api/session-logs`, `/api/sessions`, `/api/stats`. `GET /api/auth/me` returns `hasCoach`; `Dashboard` skips those loads; the free athlete keeps the full menu (BottomNav `free` prop adds Ejercicios) but the coach-only tabs render `Main/LockedSection.jsx` (empty page with the invitation message). Rutinas has "+ Nueva Rutina".
 - **`middlewares/auth.middleware.js`**: `requireAuth` (verifies Bearer token, sets `req.user`) and `requireRole(...roles)` (checks `req.user.role`).
 - **`services/auth.service.js`**: HS256 JSON Web Tokens via `jsonwebtoken`. Signed with `JWT_SECRET`; lifetime from `JWT_EXPIRES_IN` (default `7d`). Forged/tampered tokens are rejected with 401.
 - **`services/storage.service.js`**: Supabase Storage client (service-role key). Exposes `uploadVideo({path, buffer, contentType})` + `removeVideo(path)` and an `isConfigured()` guard so callers can degrade cleanly to 503 when env vars are missing.
@@ -154,7 +157,7 @@ Seeded credentials (from `database/seed.sql` — test users only):
 | Trainer | `test_trainer@fitcore.com` | `123456` | Seeded — testing only |
 | Athlete | `test_athlete@fitcore.com` | `123456` | Seeded — testing only (linked to the test trainer via `athlete_professionals` in `seed.sql`) |
 
-Real trainer/athlete accounts (`trainer@fitcore.com`, `nacho@fitcore.com`, etc.) are no longer seeded. There is no open signup: trainers exist only via SQL/seed, and athletes are created by following a trainer's invitation link (`/invite/:token`) or directly in SQL. Create them that way for realistic end-to-end testing. The Login page shows no demo accounts, autofill or Google button.
+Real trainer/athlete accounts (`trainer@fitcore.com`, `nacho@fitcore.com`, etc.) are no longer seeded. Athletes can sign up freely (`/athlete-signup`) or through a trainer's invitation link (`/invite/:token`); trainers sign up at `/coach-signup` with `TRAINER_SIGNUP_CODE`, or are created in SQL. Create them that way for realistic end-to-end testing. The Login page shows no demo accounts, autofill or Google button.
 
 Exercises are no longer seeded either. The catalog is imported from a CSV/XLS file — see `database/migrations/exercises/README.md` for the spreadsheet format and the planned importer.
 

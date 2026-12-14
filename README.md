@@ -95,7 +95,7 @@ pg_dump "<supabase DATABASE_URL>" --data-only --table=public.exercises --no-owne
 
 ## Accounts
 
-Only the two test accounts below are seeded by `database/seed.sql`. Real trainers are created via SQL, and athletes through a trainer's invitation link (`/invite/:token`). The Login page no longer lists or autofills any account.
+Only the two test accounts below are seeded by `database/seed.sql`. Athletes sign up at `/athlete-signup` (free) or through a trainer's invitation link (`/invite/:token`); coaches use `/coach-signup` (Login, trainer tab) with `TRAINER_SIGNUP_CODE`. The Login page no longer lists or autofills any account.
 
 | Role    | Email                    | Password | Notes                |
 |---------|--------------------------|----------|----------------------|
@@ -120,6 +120,12 @@ Workflow order: **start-task → investigate → plan → testing → commit →
 ---
 
 ## Changelog
+
+### 2026-12-14 (signup: free athletes and coaches)
+- **Added**: `POST /api/auth/register` + `/athlete-signup` page (linked from Login): free athlete signup, or invited athlete when a `token` is sent. The role is never taken from the body.
+- **Added**: coach signup — `/coach-signup` (linked from the Login trainer tab) + `POST /api/auth/register-coach`, guarded by `TRAINER_SIGNUP_CODE` (empty = disabled). Set it in Render to enable it.
+- **Added**: `requireCoach` — an athlete with no coach gets 403 on plans, session logs, Registro and stats; in the app the coach-only tabs open an empty page explaining how to get a coach, while Rutinas (they can create them) and Ejercicios work. `GET /api/auth/me` returns `hasCoach`.
+- **Changed**: Login shows the Atleta tab first (selected by default), then Entrenador; each tab links to its own signup page.
 
 ### 2026-12-10 (multi-coach link + local test database)
 - **Added**: `athlete_professionals` (many-to-many athlete ↔ professional) replaces `users.trainer_id` (kept, unused). Each coach only lists/edits/publishes/archives/deletes the plans they created, and only sees/reviews those plans' session logs; another coach's plan answers 404. Athlete plan screens show the coach name; chat has one conversation per professional; session-completed notifications go only to the plan's coach.

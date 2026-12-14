@@ -17,6 +17,7 @@ import { AthleteMySessions } from './AthleteMySessions.jsx';
 import { AthleteMySession } from './AthleteMySession.jsx';
 import { TrainerDashboard, TrainerSessionDetail } from './TrainerDashboard.jsx';
 import { Profile } from './Profile.jsx';
+import { LockedSection, LOCKED_SECTIONS } from './LockedSection.jsx';
 
 export function Main({
     activeSection,
@@ -63,11 +64,21 @@ export function Main({
     onOpenSessionDetail,
     onReviewSessionLog,
     className,
+    freeAthlete = false,
 }) {
+    // Coach-only tabs stay in the menu for a free athlete but render empty.
+    if (freeAthlete && LOCKED_SECTIONS[activeSection]) {
+        return (
+            <main className={`main-content ${className || ''}`}>
+                <LockedSection section={activeSection} />
+            </main>
+        );
+    }
     return (
         <main className={`main-content ${className || ''}`}>
             {activeSection === 'routines' && (
                 <RoutinesSection
+                    freeAthlete={freeAthlete}
                     routines={routines}
                     sessions={sessions}
                     user={user}

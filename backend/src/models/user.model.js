@@ -124,6 +124,15 @@ export const UserModel = {
         [athleteId]
     ),
 
+    // False for a "free" athlete: no active professional at all.
+    hasCoach: async (athleteId) => {
+        const rows = await query(
+            `SELECT 1 FROM athlete_professionals WHERE athlete_id = $1 AND status = 'active' LIMIT 1`,
+            [athleteId]
+        );
+        return rows.length > 0;
+    },
+
     // Creates (or re-activates) an active coach link. `db` is the pool helper
     // or a transaction client (anything with `.query`). Idempotent.
     addCoachLink: async (athleteId, trainerId, db = null) => {

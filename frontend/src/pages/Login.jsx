@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { isAuthenticated, login as doLogin } from '../services/authService.js';
 import '../styles/login.css';
 
@@ -52,7 +52,7 @@ export default function Login() {
     const afterLogin = typeof from === 'string' && /^\/invite\/[\w-]+$/.test(from) ? from : '/dashboard';
 
     // `role` drives the copy shown on the left panel and the demo credentials hint
-    const [role,     setRole]     = useState('trainer');
+    const [role,     setRole]     = useState('athlete');
     const [email,    setEmail]    = useState('');
     const [password, setPassword] = useState('');
     const [remember, setRemember] = useState(false);
@@ -156,16 +156,6 @@ export default function Login() {
                     <div className="role-tabs fade-in">
                         <button
                             type="button"
-                            className={`role-tab${role === 'trainer' ? ' active' : ''}`}
-                            onClick={() => { setRole('trainer'); setError(''); setEmail(''); setPassword(''); }}
-                        >
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
-                            </svg>
-                            Entrenador
-                        </button>
-                        <button
-                            type="button"
                             className={`role-tab${role === 'athlete' ? ' active' : ''}`}
                             onClick={() => { setRole('athlete'); setError(''); setEmail(''); setPassword(''); }}
                         >
@@ -174,6 +164,16 @@ export default function Login() {
                                 <path d="M12 14c-6 0-8 3-8 4h16c0-1-2-4-8-4z"/>
                             </svg>
                             Atleta
+                        </button>
+                        <button
+                            type="button"
+                            className={`role-tab${role === 'trainer' ? ' active' : ''}`}
+                            onClick={() => { setRole('trainer'); setError(''); setEmail(''); setPassword(''); }}
+                        >
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                            </svg>
+                            Entrenador
                         </button>
                     </div>
 
@@ -241,6 +241,14 @@ export default function Login() {
                                     : 'Ingresar al panel'}
                         </button>
                     </form>
+
+                    {/* Signup link for the selected tab. The coach page still asks
+                        for the registration code. */}
+                    <div style={{ textAlign: 'center', marginTop: 20 }}>
+                        <Link to={role === 'trainer' ? '/coach-signup' : '/athlete-signup'} className="forgot-link">
+                            {role === 'trainer' ? '¿Sos entrenador?' : '¿Sos atleta?'} Creá tu cuenta gratis
+                        </Link>
+                    </div>
 
                     {/* Footer shows copyright and a small badge with the active role */}
                     <div className="login-footer">

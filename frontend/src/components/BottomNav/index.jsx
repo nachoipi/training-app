@@ -16,6 +16,13 @@ const ATHLETE_ITEMS = [
     { section: 'progress',    icon: 'chart-up',       label: 'Progreso' },
 ];
 
+// An athlete with no coach also gets Ejercicios: it is one of the two tabs
+// they can use and they have no Inicio link to reach it from.
+const FREE_ATHLETE_ITEMS = [
+    ...ATHLETE_ITEMS,
+    { section: 'exercises', icon: 'dumbbell', label: 'Ejercicios' },
+];
+
 // First pass for trainers — these will be refined per the "Mejoras a Coach"
 // block in TODO.html.
 const TRAINER_ITEMS = [
@@ -27,9 +34,9 @@ const TRAINER_ITEMS = [
     { section: 'progress',  icon: 'chart-up',  label: 'Progreso' },
 ];
 
-export function BottomNav({ user, activeSection, onNavigate }) {
+export function BottomNav({ user, activeSection, onNavigate, free = false }) {
     if (!user) return null;
-    const navItems = user.role === 'trainer' ? TRAINER_ITEMS : ATHLETE_ITEMS;
+    const navItems = user.role === 'trainer' ? TRAINER_ITEMS : free ? FREE_ATHLETE_ITEMS : ATHLETE_ITEMS;
     // Same initial/emoji fallback the TopBar uses, so the avatar looks identical.
     const initial = user.avatar || (user.name?.[0] || '?').toUpperCase();
 
