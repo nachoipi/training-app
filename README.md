@@ -149,6 +149,8 @@ Workflow order: **start-task → investigate → plan → testing → commit →
 - **Real-time clocks**: the session clock, the exercise stopwatch and the rest countdown count the real elapsed time (wall clock) instead of one second per tick, and catch up when the tab or phone comes back. The saved log also carries `clockSavedAt`, `clockKey` and `restTimer`, so reopening an in-progress session adds the time spent away and restores a running rest (pause is not persisted: time away counts).
 - **Screen stays on**: the session requests a Screen Wake Lock while training (`hooks/useWakeLock.js`), re-acquired when the tab becomes visible; no-op where unsupported.
 - **Focus view**: "Ver lo hecho (n)" toggle shows finished series and blocks as compact rows, and the blocks still to come appear as compact titles under the current one.
+- **Pause survives a reload**: `paused` is saved with the log (pausing/resuming saves immediately), so a paused session reloads paused with the same clock, stopwatch and rest countdown. The first tap always requests a fresh Wake Lock (iOS, e.g. after a reload), later taps retry while none is held, and grants/refusals are logged to the console.
+- **Early reload keeps the session**: "Empezar sesión" saves the log at once (`started: true`), so reloading before the first serie resumes the training instead of going back to the overview. That day then counts as in progress for the coach.
 - **Backlog**: "Modal por ejercicio" and "Campo de descanso" were already in place; PiP and focus mode remain open in `TODO.html`. No migration needed.
 
 ### 2026-11-17 (Fase 5: coach history and review workflow)

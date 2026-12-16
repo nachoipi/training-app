@@ -179,8 +179,6 @@ const DAYS = [
       { text: 'Ver la próxima serie minimizada (títulos)', detail: 'En la vista focus, mostrar debajo de la serie actual los títulos compactos de lo que viene (próximo ejercicio / serie / bloque).', cats: ['fe'], done: true },
       { text: 'Opción de ver lo pasado (minimizado)', detail: 'Toggle para desplegar los bloques, series y ejercicios ya terminados en formato compacto, sin salir del modo focus.', cats: ['fe'], done: true },
       { text: 'Que no se bloquee el navegador / la pantalla', detail: 'Mantener la pantalla encendida durante la sesión (Screen Wake Lock API, re-adquirir al volver a la pestaña) para que el timer y el auto-guardado no se corten.', cats: ['fe'], done: true },
-      { text: 'Minimizar la ventana (PiP)', detail: 'Picture-in-Picture (Document Picture-in-Picture API donde exista) con el ejercicio actual, timer y botón ▶ para usar otras apps sin perder la sesión.', cats: ['fe'] },
-      { text: 'Modo focus (bloquear otras apps, tipo Duolingo)', detail: 'Modo concentración durante la sesión. Una web no puede bloquear otras apps; evaluar alcance real (fullscreen + aviso al salir) o app nativa/PWA instalada.', cats: ['fe'] },
     ]
   },
 
@@ -383,6 +381,24 @@ const DAYS = [
       { text: 'Recordatorio del próximo entrenamiento en la home', detail: 'Card destacada con día / ejercicios / botón "Empezar"', cats: ['fe'] },
       { text: 'Histórico personal de PRs por ejercicio', detail: 'Vista con mejores marcas (peso × reps) y gráfico de evolución', cats: ['fe','be'] },
       { text: 'Auto-relleno de la última carga registrada al loguear una sesión', detail: 'Pre-cargar los inputs con la última carga del mismo ejercicio para acelerar el registro', cats: ['fe'] },
+    ]
+  },
+  {
+    day: 'App nativa',
+    title: 'Para cuando sea una app instalada (no una web en Safari / Chrome)',
+    tag: 'feature',
+    tasks: [
+      { text: 'Minimizar la ventana (PiP)', detail: 'Picture-in-Picture (Document Picture-in-Picture API donde exista) con el ejercicio actual, timer y botón ▶ para usar otras apps sin perder la sesión.', cats: ['fe'] },
+      { text: 'Modo focus (bloquear otras apps, tipo Duolingo)', detail: 'Modo concentración durante la sesión. Una web no puede bloquear otras apps; evaluar alcance real (fullscreen + aviso al salir) o app nativa/PWA instalada.', cats: ['fe'] },
+    ]
+  },
+  {
+    day: 'Bugs',
+    title: 'Bugs encontrados en pruebas',
+    tag: 'ux',
+    tasks: [
+      { text: 'iPhone: la pantalla se bloquea tras recargar si no se toca', detail: 'Sesión en vivo recargada (corriendo o pausada): sin un toque la pantalla se bloquea. En pausa + recargar + tocar ya funciona. Probable límite de iOS (pide un toque).', cats: ['fe'] },
+      { text: 'Recargar antes de completar la primera serie vuelve a "Empezar sesión"', detail: 'No se guarda nada hasta marcar una serie (o escribir algo), así que al recargar se pierde que la sesión empezó y el tiempo corrido. Fix propuesto: guardar el log al tocar "Empezar sesión", marcado como iniciado. Efecto: el día cuenta como en curso y el coach no puede editarlo aunque no haya series hechas; descartar la sesión lo libera.', cats: ['fe'] },
     ]
   },
 ];
