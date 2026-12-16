@@ -439,7 +439,8 @@ export function AthleteMySession({ plan, week, day: fullDayRaw, sessionLog, sess
         // Resuming a session that was running (progress saved, not completed): the clocks kept
         // going while the app was closed, so add the real time since the last save, unless the
         // session was paused when it was saved (then it comes back paused with the same numbers).
-        const running = !!sessionLog && !sessionLog.completed && sessionLog.exercises?.some(e => e.done);
+        const running = !!sessionLog && !sessionLog.completed
+            && (sessionLog.started || sessionLog.exercises?.some(e => e.done));
         const wasPaused = running && !!sessionLog.paused;
         const away = running && !wasPaused && sessionLog.clockSavedAt
             ? Math.max(0, Math.floor((Date.now() - sessionLog.clockSavedAt) / 1000)) : 0;
@@ -525,6 +526,8 @@ export function AthleteMySession({ plan, week, day: fullDayRaw, sessionLog, sess
             // Wall-clock anchor of the counters above, so reopening the app mid-session can add the
             // time spent away (see hydration). `clockKey` is the exercise whose stopwatch was running
             // and `restTimer` the rest countdown in progress, if any.
+            // Any saved log means the session was started, even with no serie done yet.
+            started: true,
             clockSavedAt: Date.now(),
             paused,
             clockKey: curKey ?? null,
@@ -761,6 +764,14 @@ export function AthleteMySession({ plan, week, day: fullDayRaw, sessionLog, sess
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [paused]);
 
+    // "Empezar sesión" saves right away: nothing else changes until the first serie is done, so a
+    // reload before that would otherwise go back to the overview and lose the clock.
+    function handleStart() {
+        setStarted(true);
+        lastTickRef.current = Date.now();
+        onAutoSave?.(buildLog(false));
+    }
+
     function handleBack() {
         if (dirty) { setLeaveAsk(true); return; }
         flushAutoSave();
@@ -778,7 +789,7 @@ export function AthleteMySession({ plan, week, day: fullDayRaw, sessionLog, sess
 
     // Overview first only for a session nobody has touched yet; in-progress / completed ones
     // (judged from the saved log, so there is no flash before hydration) go straight to the list.
-    const hasProgress = !!sessionLog && (sessionLog.completed || sessionLog.exercises?.some(e => e.done));
+    const hasProgress = !!sessionLog && (sessionLog.completed || sessionLog.started || sessionLog.exercises?.some(e => e.done));
     const showOverview = !started && !hasProgress;
     showOverviewRef.current = showOverview;
     // Training in progress = the list is showing and the session is not completed: the only exits
@@ -1292,7 +1303,7 @@ export function AthleteMySession({ plan, week, day: fullDayRaw, sessionLog, sess
                 </button>
                 <div className="session-window-footer-actions">
                     {showOverview && (
-                        <button className="btn btn-primary btn-sm" onClick={() => setStarted(true)}>
+                        <button className="btn btn-primary btn-sm" onClick={handleStart}>
                             Empezar sesión
                         </button>
                     )}

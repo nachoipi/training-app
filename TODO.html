@@ -374,6 +374,15 @@ const DAYS = [
       { text: 'Modo focus (bloquear otras apps, tipo Duolingo)', detail: 'Modo concentración durante la sesión. Una web no puede bloquear otras apps; evaluar alcance real (fullscreen + aviso al salir) o app nativa/PWA instalada.', cats: ['fe'] },
     ]
   },
+  {
+    day: 'Bugs',
+    title: 'Bugs encontrados en pruebas',
+    tag: 'ux',
+    tasks: [
+      { text: 'iPhone: la pantalla se bloquea tras recargar si no se toca', detail: 'Sesión en vivo recargada (corriendo o pausada): sin un toque la pantalla se bloquea. En pausa + recargar + tocar ya funciona. Probable límite de iOS (pide un toque).', cats: ['fe'] },
+      { text: 'Recargar antes de completar la primera serie vuelve a "Empezar sesión"', detail: 'No se guarda nada hasta marcar una serie (o escribir algo), así que al recargar se pierde que la sesión empezó y el tiempo corrido. Fix propuesto: guardar el log al tocar "Empezar sesión", marcado como iniciado. Efecto: el día cuenta como en curso y el coach no puede editarlo aunque no haya series hechas; descartar la sesión lo libera.', cats: ['fe'] },
+    ]
+  },
 ];
 
 const KEY = 'fitcore_todo_v1';
