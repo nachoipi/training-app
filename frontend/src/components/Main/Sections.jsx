@@ -7,7 +7,7 @@ import { Icon } from '../Icon/index.jsx';
 import { DAYS, TYPE_ICONS, EQUIPMENT_OPTIONS, MUSCLE_OPTIONS } from '../../utils/constants.js';
 import { SectionTitle } from '../TopBar/SectionTitle.jsx';
 
-export function RoutinesSection({ routines, sessions, user, onNewRoutine, onOpenDetail }) {
+export function RoutinesSection({ routines, sessions, user, onNewRoutine, onOpenDetail, freeAthlete = false }) {
     const lastSession = [...sessions].sort((a, b) => b.date.localeCompare(a.date))[0];
     const totalExercises = routines.reduce((s, r) => s + r.exercises.length, 0);
     const isTrainer = user && user.role === 'trainer';
@@ -16,7 +16,7 @@ export function RoutinesSection({ routines, sessions, user, onNewRoutine, onOpen
         <section className="section">
             <SectionTitle title="Rutinas" subtitle="Organizá tus planes de entrenamiento" />
             <div className="section-header">
-                {isTrainer && (
+                {(isTrainer || freeAthlete) && (
                     <button className="btn btn-primary" onClick={onNewRoutine}>+ Nueva Rutina</button>
                 )}
             </div>
@@ -32,6 +32,12 @@ export function RoutinesSection({ routines, sessions, user, onNewRoutine, onOpen
                     <EmptyState
                         icon="clipboard" title="Sin rutinas todavía"
                         subtitle="Creá la primera rutina para tus alumnos"
+                        onAction={onNewRoutine} actionLabel="+ Nueva Rutina"
+                    />
+                ) : freeAthlete ? (
+                    <EmptyState
+                        icon="clipboard" title="Sin rutinas todavía"
+                        subtitle="Armá tu primera rutina"
                         onAction={onNewRoutine} actionLabel="+ Nueva Rutina"
                     />
                 ) : (

@@ -1,5 +1,5 @@
 // Session handlers. A trainer sees/deletes sessions of themselves and of their
-// own athletes (users.trainer_id); anything else answers 404.
+// actively linked athletes (athlete_professionals); anything else answers 404.
 import { SessionModel } from '../models/session.model.js';
 import { RoutineModel } from '../models/routine.model.js';
 import { UserModel } from '../models/user.model.js';
@@ -19,7 +19,6 @@ export const getSessions = async (req, res, next) => {
 export const createSession = async (req, res, next) => {
     try {
         const { date, routineId, duration, notes, intensity } = req.body;
-        if (!date) return res.status(400).json({ error: 'date es requerido' });
         const found = routineId ? await RoutineModel.findById(routineId) : null;
         // Only the caller's own routine may name the session (no id probing).
         const routine = found && found.userId === req.user.userId ? found : null;

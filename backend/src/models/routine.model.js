@@ -1,4 +1,5 @@
 import { uid } from '../services/auth.service.js';
+import { linkedAthletesSql } from './user.model.js';
 import { query } from '../config/db.js';
 
 const SELECT = `
@@ -12,8 +13,9 @@ const SELECT = `
            created_at  AS "createdAt"
       FROM routines`;
 
-// A trainer's routine scope: their own plus those of their athletes.
-const TRAINER_SCOPE = `(user_id = $1 OR user_id IN (SELECT id FROM users WHERE trainer_id = $1))`;
+// A trainer's routine scope: their own plus those of their actively linked athletes
+// (shared with the athlete's other coaches; only plans are per coach).
+const TRAINER_SCOPE = `(user_id = $1 OR user_id IN ${linkedAthletesSql(1)})`;
 
 export const RoutineModel = {
     findAll: async ({ userId, isTrainer } = {}) => {

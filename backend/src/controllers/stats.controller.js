@@ -1,9 +1,10 @@
+// GET /api/stats handler: session counts and minutes over the last `days`.
 import { SessionModel } from '../models/session.model.js';
 import { RoutineModel } from '../models/routine.model.js';
 
 export const getStats = async (req, res, next) => {
     try {
-        const days = parseInt(req.query.days || '30', 10);
+        const { days } = req.query; // validated and defaulted by statsQuerySchema
         const cutoff = new Date();
         cutoff.setDate(cutoff.getDate() - days);
         const cutoffStr = cutoff.toISOString().slice(0, 10);

@@ -1,4 +1,5 @@
 import { uid } from '../services/auth.service.js';
+import { linkedAthletesSql } from './user.model.js';
 import { query } from '../config/db.js';
 
 const SELECT = `
@@ -14,7 +15,7 @@ const SELECT = `
       FROM sessions`;
 
 // A trainer's session scope: their own plus those of their athletes ($1 = trainer id).
-const TRAINER_SCOPE = `(user_id = $1 OR user_id IN (SELECT id FROM users WHERE trainer_id = $1))`;
+const TRAINER_SCOPE = `(user_id = $1 OR user_id IN ${linkedAthletesSql(1)})`;
 
 export const SessionModel = {
     findAll: async ({ userId, isTrainer, from, to, filterUserId } = {}) => {

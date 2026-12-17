@@ -2,6 +2,7 @@
 // Used by sessionLog.controller.js. The athlete's execution state lives in the
 // `payload` JSONB column; the trainer's review state (reviewed_at,
 // trainer_comment) lives in its own columns so athlete saves can't erase it.
+import { linkedAthletesSql } from './user.model.js';
 import { query } from '../config/db.js';
 
 const SELECT = `
@@ -18,12 +19,14 @@ const SELECT = `
       FROM session_logs`;
 
 export const SessionLogModel = {
-    // Trainers get logs of their own athletes only; `filterAthleteId` narrows
+    // Trainers get logs of their linked athletes, and only for plans they
+    // created (per-coach isolation); `filterAthleteId` narrows
     // within that set (a foreign id simply yields an empty list).
     findAll: async ({ athleteId, isTrainer, trainerId, filterAthleteId } = {}) => {
         if (isTrainer) {
             return query(
-                `${SELECT} WHERE athlete_id IN (SELECT id FROM users WHERE trainer_id = $1)
+                `${SELECT} WHERE athlete_id IN ${linkedAthletesSql(1)}
+                            AND plan_id IN (SELECT id FROM planifications WHERE created_by = $1)
                             AND ($2::varchar IS NULL OR athlete_id = $2)
                   ORDER BY updated_at DESC`,
                 [trainerId, filterAthleteId ?? null]);

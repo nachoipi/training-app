@@ -1,20 +1,18 @@
-// Auth handlers: login, session info/logout and the public invite flow
-// (invite lookup + athlete self-registration through a trainer's invite link).
+// Auth handlers: login, session info/logout, signup (free athlete, invited
+// athlete, code-protected coach signup) and the invite flow.
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { UserModel } from '../models/user.model.js';
 import { InviteModel } from '../models/invite.model.js';
 import { transaction } from '../config/db.js';
+import { TRAINER_SIGNUP_CODE } from '../config/env.js';
 import { createToken, uid } from '../services/auth.service.js';
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const INVALID_INVITE = 'La invitación no es válida o ya venció.';
 
 export const login = async (req, res, next) => {
     try {
-        const { email, password } = req.body || {};
-        if (!email || !password) {
-            return res.status(400).json({ error: 'Email y contraseña son requeridos.' });
-        }
+        const { email, password } = req.body;
         const user = await UserModel.findByEmail(email);
         if (!user || !(await bcrypt.compare(password, user.password_hash))) {
             return res.status(401).json({ error: 'Credenciales incorrectas. Verificá tus datos.' });
@@ -33,8 +31,13 @@ export const login = async (req, res, next) => {
     } catch (err) { next(err); }
 };
 
-export const me = async (req, res) => {
-    res.json({ user: req.user });
+// `hasCoach` tells the UI whether to show the coach-only sections (always true
+// for trainers). Read from the DB: the JWT does not carry it.
+export const me = async (req, res, next) => {
+    try {
+        const hasCoach = req.user.role !== 'athlete' || await UserModel.hasCoach(req.user.userId);
+        res.json({ user: req.user, hasCoach });
+    } catch (err) { next(err); }
 };
 
 export const logout = async (req, res) => {
@@ -58,19 +61,8 @@ export const getInvite = async (req, res, next) => {
 // the email is taken) the invite is NOT consumed.
 export const registerAthlete = async (req, res, next) => {
     try {
-        const { token, password } = req.body || {};
-        const name  = typeof req.body?.name  === 'string' ? req.body.name.trim()  : '';
-        const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
-        if (typeof token !== 'string' || !token) return res.status(400).json({ error: INVALID_INVITE });
-        if (!name || name.length > 120) {
-            return res.status(400).json({ error: 'El nombre es requerido (máx 120 caracteres).' });
-        }
-        if (!email || email.length > 255 || !EMAIL_RE.test(email)) {
-            return res.status(400).json({ error: 'Email inválido.' });
-        }
-        if (typeof password !== 'string' || password.length < 8 || password.length > 72) {
-            return res.status(400).json({ error: 'La contraseña debe tener entre 8 y 72 caracteres.' });
-        }
+        // Body already validated/trimmed by validate(registerAthleteSchema).
+        const { token, name, email, password } = req.body;
 
         const passwordHash = await bcrypt.hash(password, 10);
         const result = await transaction(async (client) => {
@@ -84,10 +76,11 @@ export const registerAthlete = async (req, res, next) => {
             if (dup.rowCount) throw Object.assign(new Error('dup'), { rollback: [409, 'Ese email ya está en uso.'] });
             const id = uid();
             const created = await client.query(
-                `INSERT INTO users (id, email, password_hash, role, name, avatar, trainer_id)
-                 VALUES ($1, $2, $3, 'athlete', $4, $5, $6)
+                `INSERT INTO users (id, email, password_hash, role, name, avatar)
+                 VALUES ($1, $2, $3, 'athlete', $4, $5)
                  RETURNING id, email, role, name, avatar`,
-                [id, email, passwordHash, name, name[0].toUpperCase(), invite.trainerId]);
+                [id, email, passwordHash, name, name[0].toUpperCase()]);
+            await UserModel.addCoachLink(id, invite.trainerId, client);
             await InviteModel.markUsedBy(client, invite.id, id);
             return { user: created.rows[0] };
         }).catch((err) => {
@@ -98,5 +91,88 @@ export const registerAthlete = async (req, res, next) => {
 
         if (result.error) return res.status(result.error[0]).json({ error: result.error[1] });
         res.status(201).json({ token: createToken(result.user), user: result.user });
+    } catch (err) { next(err); }
+};
+
+// POST /api/auth/invite/:token/accept (logged-in athlete). An athlete who
+// already has an account (free, or working with another coach) accepts a
+// coach's invitation: one transaction claims the invite and creates the active
+// coach link. If anything fails the invite is NOT consumed.
+export const acceptInvite = async (req, res, next) => {
+    try {
+        const me = await UserModel.findById(req.user.userId);
+        if (!me || me.role !== 'athlete') {
+            return res.status(403).json({ error: 'Solo un atleta puede aceptar una invitación.' });
+        }
+        const result = await transaction(async (client) => {
+            const invite = await InviteModel.claim(client, req.params.token);
+            if (!invite) return { error: [404, INVALID_INVITE] };
+            if (invite.email && invite.email.toLowerCase() !== me.email.toLowerCase()) {
+                throw Object.assign(new Error('email-mismatch'), { rollback: [400, 'Esta invitación es para otro email.'] });
+            }
+            const linked = await client.query(
+                `SELECT 1 FROM athlete_professionals
+                  WHERE athlete_id = $1 AND professional_id = $2 AND status = 'active'`, [me.id, invite.trainerId]);
+            if (linked.rowCount) {
+                throw Object.assign(new Error('already-linked'), { rollback: [409, 'Ya trabajás con este entrenador.'] });
+            }
+            await UserModel.addCoachLink(me.id, invite.trainerId, client);
+            await InviteModel.markUsedBy(client, invite.id, me.id);
+            const trainer = await client.query(`SELECT name FROM users WHERE id = $1`, [invite.trainerId]);
+            return { trainerName: trainer.rows[0]?.name ?? '' };
+        }).catch((err) => {
+            if (err.rollback) return { error: err.rollback };
+            throw err;
+        });
+        if (result.error) return res.status(result.error[0]).json({ error: result.error[1] });
+        res.json({ trainerName: result.trainerName });
+    } catch (err) { next(err); }
+};
+
+const EMAIL_TAKEN = 'Ese email ya está en uso.';
+
+// Creates an account with no invite. `role` is chosen by the caller handler,
+// never by the request body. Answers 201 with a session, like login.
+const createAccount = async (res, { name, email, password }, role) => {
+    const passwordHash = await bcrypt.hash(password, 10);
+    const result = await transaction(async (client) => {
+        const dup = await client.query(`SELECT 1 FROM users WHERE LOWER(email) = LOWER($1)`, [email]);
+        if (dup.rowCount) return null;
+        const created = await client.query(
+            `INSERT INTO users (id, email, password_hash, role, name, avatar)
+             VALUES ($1, $2, $3, $4, $5, $6)
+             RETURNING id, email, role, name, avatar`,
+            [uid(), email, passwordHash, role, name, name[0].toUpperCase()]);
+        return created.rows[0];
+    }).catch((err) => {
+        if (err.code === '23505') return null; // lost a race on the same email
+        throw err;
+    });
+    if (!result) return res.status(409).json({ error: EMAIL_TAKEN });
+    res.status(201).json({ token: createToken(result), user: result });
+};
+
+// POST /api/auth/register (public): athletes only. With an invite `token` it is
+// the invite flow (linked to that coach); without one it creates a free athlete.
+export const register = async (req, res, next) => {
+    if (req.body.token) return registerAthlete(req, res, next);
+    try {
+        await createAccount(res, req.body, 'athlete');
+    } catch (err) { next(err); }
+};
+
+// Constant-time comparison (hashing first makes both sides the same length).
+const sameSecret = (a, b) => crypto.timingSafeEqual(
+    crypto.createHash('sha256').update(a).digest(),
+    crypto.createHash('sha256').update(b).digest());
+
+// POST /api/auth/register-coach (public): linked from the Login trainer tab; the
+// admin hands out TRAINER_SIGNUP_CODE. Disabled (404) when the code is not configured.
+export const registerCoach = async (req, res, next) => {
+    try {
+        if (!TRAINER_SIGNUP_CODE) return res.status(404).json({ error: 'Registro de entrenadores no disponible.' });
+        const { code, ...account } = req.body;
+        if (!sameSecret(code, TRAINER_SIGNUP_CODE)) return res.status(403).json({ error: 'Código de registro incorrecto.' });
+        await createAccount(res, account, 'trainer');
     } catch (err) { next(err); }
 };

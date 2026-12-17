@@ -1,4 +1,10 @@
 import { EXERCISE_KINDS_HIDDEN_IN_PLAN } from './constants.js';
+// Athlete-side plan title: "<plan> · <coach>" so plans from different coaches
+// can be told apart (coachName comes from the API; absent on old rows).
+export function planTitle(plan) {
+    return plan?.coachName ? `${plan.name} · ${plan.coachName}` : (plan?.name ?? '');
+}
+
 export function uid() {
     return '_' + Math.random().toString(36).slice(2, 10);
 }

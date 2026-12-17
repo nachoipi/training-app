@@ -10,7 +10,9 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test src/**/*.test.js 2>/dev/null || echo 'No test files found'"
+    "test": "node --test src/**/*.test.js 2>/dev/null || echo 'No test files found'",
+    "dev:test": "DOTENV_CONFIG_PATH=.env.test node --watch src/server.js",
+    "db:test:reset": "bash ../database/reset-test-db.sh"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.78.0",
@@ -19,6 +21,7 @@
     "express": "^4.18.2",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.1.1",
-    "pg": "^8.13.1"
+    "pg": "^8.13.1",
+    "zod": "^4.6.7"
   }
 }

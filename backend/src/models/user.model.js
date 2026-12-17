@@ -1,9 +1,15 @@
 // User data layer. Queries the `users` table for the auth, athletes, and
 // profile flows. All write paths go through here so the controllers stay free
-// of raw SQL. Also owns the trainer <-> athlete link (`users.trainer_id`): the
-// ownership helpers below are the single source of truth for "is this athlete
-// mine?" and are read from the DB per request (the JWT does not carry it).
+// of raw SQL. Also owns the athlete <-> professional link
+// (`athlete_professionals`, many-to-many): the helpers below are the single
+// source of truth for "is this athlete mine?" and are read from the DB per
+// request (the JWT does not carry it). Only status = 'active' grants access.
 import { query } from '../config/db.js';
+
+// SQL subquery: ids of the athletes actively linked to the professional bound
+// to placeholder `$n`. Shared by every model that scopes trainer reads.
+export const linkedAthletesSql = (n) =>
+    `(SELECT athlete_id FROM athlete_professionals WHERE professional_id = $${n} AND status = 'active')`;
 
 export const UserModel = {
     findAll: async () => {
@@ -69,7 +75,7 @@ export const UserModel = {
         return rows[0] || null;
     },
 
-    // Only the trainer's own athletes (users.trainer_id = trainerId).
+    // Only the athletes actively linked to this trainer.
     findAthletes: async (trainerId) => {
         return query(
             `SELECT u.id,
@@ -82,7 +88,7 @@ export const UserModel = {
                FROM users u
                LEFT JOIN sessions s ON s.user_id = u.id
                LEFT JOIN routines r ON r.user_id = u.id
-              WHERE u.role = 'athlete' AND u.trainer_id = $1
+              WHERE u.role = 'athlete' AND u.id IN ${linkedAthletesSql(1)}
               GROUP BY u.id, u.name, u.email, u.avatar
               ORDER BY u.name`,
             [trainerId]
@@ -95,36 +101,67 @@ export const UserModel = {
         );
     },
 
-    // True when `athleteId` is an athlete linked to `trainerId`. Controllers
-    // answer 404 (never 403) on false so foreign ids cannot be probed.
+    // True when `athleteId` is an athlete actively linked to `trainerId`.
+    // Controllers answer 404 (never 403) on false so foreign ids cannot be probed.
     ownsAthlete: async (trainerId, athleteId) => {
         if (!trainerId || !athleteId) return false;
         const rows = await query(
-            `SELECT 1 FROM users WHERE id = $1 AND role = 'athlete' AND trainer_id = $2 LIMIT 1`,
+            `SELECT 1 FROM athlete_professionals
+              WHERE athlete_id = $1 AND professional_id = $2 AND status = 'active' LIMIT 1`,
             [String(athleteId), trainerId]
         );
         return rows.length > 0;
     },
 
-    // The athlete's trainer id, or null when unlinked (or not an athlete).
-    trainerIdOf: async (athleteId) => {
+    // The athlete's active professionals (coaches, later nutritionists), for
+    // chat and the athlete-side UI. Empty for a free athlete.
+    professionalsOf: (athleteId) => query(
+        `SELECT u.id, u.name, u.avatar, ap.kind
+           FROM athlete_professionals ap
+           JOIN users u ON u.id = ap.professional_id
+          WHERE ap.athlete_id = $1 AND ap.status = 'active'
+          ORDER BY ap.created_at, u.name`,
+        [athleteId]
+    ),
+
+    // False for a "free" athlete: no active professional at all.
+    hasCoach: async (athleteId) => {
         const rows = await query(
-            `SELECT trainer_id AS "trainerId" FROM users WHERE id = $1 AND role = 'athlete' LIMIT 1`,
+            `SELECT 1 FROM athlete_professionals WHERE athlete_id = $1 AND status = 'active' LIMIT 1`,
             [athleteId]
         );
-        return rows[0]?.trainerId ?? null;
+        return rows.length > 0;
     },
 
-    // Links an EXISTING athlete that has no trainer yet. The single UPDATE with
-    // `trainer_id IS NULL` makes it race-safe; returns null when the email is
-    // unknown, not an athlete, or already taken (callers must not reveal which).
+    // Creates (or re-activates) an active coach link. `db` is the pool helper
+    // or a transaction client (anything with `.query`). Idempotent.
+    addCoachLink: async (athleteId, trainerId, db = null) => {
+        const sql = `INSERT INTO athlete_professionals (athlete_id, professional_id, kind, status)
+                     VALUES ($1, $2, 'coach', 'active')
+                     ON CONFLICT (athlete_id, professional_id) DO UPDATE SET status = 'active'`;
+        if (db) await db.query(sql, [athleteId, trainerId]);
+        else await query(sql, [athleteId, trainerId]);
+    },
+
+    // Links an EXISTING athlete that has no active professional yet (same rule
+    // as before the multi-coach change: adding a coach to an athlete who already
+    // works with someone needs the athlete's consent, i.e. an invite link).
+    // Returns null when the email is unknown, not an athlete, or already linked
+    // (callers must not reveal which).
     linkAthleteByEmail: async (trainerId, email) => {
         const rows = await query(
-            `UPDATE users SET trainer_id = $1
-              WHERE LOWER(email) = LOWER($2) AND role = 'athlete' AND trainer_id IS NULL
-              RETURNING id, name, email, avatar`,
+            `INSERT INTO athlete_professionals (athlete_id, professional_id, kind, status)
+             SELECT u.id, $1, 'coach', 'active'
+               FROM users u
+              WHERE LOWER(u.email) = LOWER($2) AND u.role = 'athlete'
+                AND NOT EXISTS (SELECT 1 FROM athlete_professionals ap
+                                 WHERE ap.athlete_id = u.id AND ap.status = 'active')
+             ON CONFLICT (athlete_id, professional_id) DO NOTHING
+             RETURNING athlete_id`,
             [trainerId, String(email).trim()]
         );
-        return rows[0] || null;
+        if (!rows[0]) return null;
+        const athlete = await query(`SELECT id, name, email, avatar FROM users WHERE id = $1`, [rows[0].athlete_id]);
+        return athlete[0] || null;
     },
 };

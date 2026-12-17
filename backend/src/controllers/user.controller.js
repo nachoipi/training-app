@@ -6,8 +6,6 @@
 import { UserModel } from '../models/user.model.js';
 import { createToken } from '../services/auth.service.js';
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 // PATCH /api/users/me — update name/email/avatar for the caller. We pull only
 // the three editable fields from the body (never role/password/id) as a
 // mass-assignment guard, validate them locally, then pre-check email
@@ -17,20 +15,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // re-login.
 export const updateMe = async (req, res, next) => {
     try {
-        const body = req.body || {};
-        const name   = typeof body.name   === 'string' ? body.name.trim()   : '';
-        const email  = typeof body.email  === 'string' ? body.email.trim()  : '';
-        const avatar = typeof body.avatar === 'string' ? body.avatar.trim() : '';
-
-        if (!name || name.length > 120) {
-            return res.status(400).json({ error: 'El nombre es requerido (máx 120 caracteres).' });
-        }
-        if (!email || email.length > 255 || !EMAIL_RE.test(email)) {
-            return res.status(400).json({ error: 'Email inválido.' });
-        }
-        if (avatar.length > 8) {
-            return res.status(400).json({ error: 'Avatar inválido (máx 8 caracteres).' });
-        }
+        // Body already validated/trimmed by validate(updateMeSchema).
+        const { name, email, avatar } = req.body;
 
         if (await UserModel.existsEmail(email, req.user.userId)) {
             return res.status(409).json({ error: 'Ese email ya está en uso.' });

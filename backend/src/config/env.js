@@ -11,6 +11,14 @@ export const PORT = parseInt(process.env.PORT || '3000', 10);
 // Cloud SQL: postgresql://[USER]:[PWD]@[HOST]:5432/[DB]
 export const DATABASE_URL = process.env.DATABASE_URL || '';
 
+// Shared secret for the coach signup. Empty = coach signup disabled.
+export const TRAINER_SIGNUP_CODE = process.env.TRAINER_SIGNUP_CODE || '';
+
+// 'test' only in backend/.env.test (npm run dev:test, local Postgres). The
+// frontend reads it from GET /api/health to show the red "local test DB"
+// banner. Unset in .env / production.
+export const IS_TEST_DB = (process.env.APP_ENV || '').toLowerCase() === 'test';
+
 // Enable TLS for managed Postgres (Supabase requires it). Set PGSSL=false for local.
 export const PGSSL = (process.env.PGSSL || 'true').toLowerCase() !== 'false';
 

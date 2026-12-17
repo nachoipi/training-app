@@ -3,7 +3,7 @@
 // backend — never trusted for authorisation here, only inspected so the UI can
 // decide whether to show the login screen or the dashboard.
 import { apiFetch } from '../api/httpClient.js';
-import { AUTH_LOGIN, AUTH_LOGOUT, AUTH_ME, AUTH_INVITE, AUTH_REGISTER_ATHLETE } from '../api/endpoints.js';
+import { AUTH_LOGIN, AUTH_LOGOUT, AUTH_ME, AUTH_INVITE, AUTH_REGISTER_ATHLETE, AUTH_REGISTER, AUTH_REGISTER_COACH } from '../api/endpoints.js';
 
 const TOKEN_KEY = 'fitcore_token';
 const USER_KEY  = 'fitcore_user';
@@ -20,6 +20,16 @@ export async function login(email, password) {
     return data;
 }
 
+// Signup without an invitation. Both log the new user in like login does.
+async function signup(endpoint, body) {
+    const data = await apiFetch(endpoint, { method: 'POST', body: JSON.stringify(body) });
+    localStorage.setItem(TOKEN_KEY, data.token);
+    localStorage.setItem(USER_KEY,  JSON.stringify(data.user));
+    return data;
+}
+export const register      = ({ name, email, password }) => signup(AUTH_REGISTER, { name, email, password });
+export const registerCoach = ({ name, email, password, code }) => signup(AUTH_REGISTER_COACH, { name, email, password, code });
+
 // Public invite flow: validate the link (-> { trainerName, name?, email? }) and
 // create the athlete's own profile, linked to the inviting trainer. Signup logs
 // the new athlete in exactly like login does.
@@ -34,6 +44,11 @@ export async function registerAthlete({ token, name, email, password }) {
     localStorage.setItem(USER_KEY,  JSON.stringify(data.user));
     return data;
 }
+
+// Logged-in athlete accepts a coach's invitation (adds that coach to their
+// professionals) -> { trainerName }. No new token: the link is read from the DB.
+export const acceptInvite = (token) =>
+    apiFetch(`${AUTH_INVITE}/${encodeURIComponent(token)}/accept`, { method: 'POST' });
 
 export async function logout() {
     try { await apiFetch(AUTH_LOGOUT, { method: 'POST' }); } catch {}

@@ -25,7 +25,7 @@ import { sessionLogService } from '../services/sessionLogService.js';
 import { routineService } from '../services/routineService.js';
 import { sessionService } from '../services/sessionService.js';
 import { exerciseService } from '../services/exerciseService.js';
-import { logout as doLogout } from '../services/authService.js';
+import { logout as doLogout, fetchMe } from '../services/authService.js';
 
 // Sections that can be restored on refresh, per role. Detail screens (athlete profile, plan
 // editor, session) also need their selection restored; see loadNav / the restore effect below.
@@ -58,6 +58,8 @@ export default function Dashboard() {
     const [routines, setRoutines]       = useState([]);
     const [sessions, setSessions]       = useState([]);
     const [exercises, setExercises]     = useState([]);
+    // null until /me answers; false = free athlete (no coach).
+    const [hasCoach, setHasCoach]       = useState(null);
     const [activeSection, setSection]   = useState(nav0.section);
     const [collapsed, setCollapsed]     = useState(false);
     const [muscleFilter, setMuscleFilter] = useState('all');
@@ -108,21 +110,31 @@ export default function Dashboard() {
             .then(r => setRoutines(r.data))
             .catch(err => showToast(err.message, 'error'));
 
-        sessionService.list()
-            .then(r => setSessions(r.data))
-            .catch(err => showToast(err.message, 'error'));
-
         exerciseService.list()
             .then(r => setExercises(r.data))
             .catch(err => showToast(err.message, 'error'));
 
-        planificationService.list()
-            .then(r => { setPlanifications(r.data); setPlansLoaded(true); })
-            .catch(err => { setPlansLoaded(true); showToast(err.message, 'error'); });
+        // Plans, session logs and Registro need a coach (the API answers 403 for
+        // a free athlete), so ask first. If /me fails, try anyway.
+        fetchMe()
+            .then(r => r.hasCoach !== false)
+            .catch(() => true)
+            .then(coached => {
+                setHasCoach(coached);
+                if (!coached) { setPlansLoaded(true); return; }
 
-        sessionLogService.list()
-            .then(r => setSessionLogs(r.data))
-            .catch(() => setSessionLogs([]));
+                sessionService.list()
+                    .then(r => setSessions(r.data))
+                    .catch(err => showToast(err.message, 'error'));
+
+                planificationService.list()
+                    .then(r => { setPlanifications(r.data); setPlansLoaded(true); })
+                    .catch(err => { setPlansLoaded(true); showToast(err.message, 'error'); });
+
+                sessionLogService.list()
+                    .then(r => setSessionLogs(r.data))
+                    .catch(() => setSessionLogs([]));
+            });
     }, []);
 
     // Selections that reference a planification (plan editor, open session) can only be
@@ -157,6 +169,9 @@ export default function Dashboard() {
             }));
         } catch { /* storage full/blocked: refresh just lands on the default screen */ }
     }, [user, activeSection, selectedAthlete, selectedPlanification, selectedSession, selectedLogKey]);
+
+    // Athlete with no coach: coach-only tabs render empty (see Main/LockedSection).
+    const freeAthlete = user?.role === 'athlete' && hasCoach === false;
 
     // Receive the updated user blob from the Profile screen so the sidebar
     // and BottomNav re-render with the new name/avatar without a reload.
@@ -365,6 +380,7 @@ export default function Dashboard() {
             />
 
             <Main
+                freeAthlete={freeAthlete}
                 activeSection={activeSection}
                 routines={routines}
                 sessions={sessions}
@@ -450,6 +466,7 @@ export default function Dashboard() {
             />
 
             <BottomNav
+                free={freeAthlete}
                 user={user}
                 activeSection={activeSection}
                 onNavigate={guardedNav}

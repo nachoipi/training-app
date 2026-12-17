@@ -14,5 +14,7 @@ INSERT INTO users (id, email, password_hash, role, name, avatar) VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- Link the test athlete to the test trainer (trainer-side queries are scoped
--- through users.trainer_id). Safe to re-run.
-UPDATE users SET trainer_id = 'test_trainer1' WHERE id = 'test_athlete1';
+-- through athlete_professionals). Safe to re-run.
+INSERT INTO athlete_professionals (athlete_id, professional_id, kind, status)
+VALUES ('test_athlete1', 'test_trainer1', 'coach', 'active')
+ON CONFLICT (athlete_id, professional_id) DO NOTHING;

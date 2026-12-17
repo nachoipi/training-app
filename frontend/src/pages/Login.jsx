@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { isAuthenticated, login as doLogin } from '../services/authService.js';
 import '../styles/login.css';
 
@@ -44,38 +44,15 @@ const IconUser = () => (
         <path d="M12 14c-6 0-8 3-8 4h16c0-1-2-4-8-4z"/>
     </svg>
 );
-const IconGoogle = () => (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
-        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-        <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/>
-        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
-    </svg>
-);
-
-// Hardcoded credentials shown in the hint box so testers/new devs can log in quickly
-// without needing real accounts set up locally. Password is always '123456'.
-//   - `demo` rows point at the "realistic" accounts (trainer@/nacho@). These are NOT
-//     seeded anymore — register them through the app the first time you need them,
-//     then reuse for end-to-end testing with real data.
-//   - `test` rows point at the accounts seeded by database/seed.sql (test_trainer@,
-//     test_athlete@). Use these for throwaway/automated checks.
-const DEMO_HINTS = {
-    trainer: {
-        demo: { email: 'trainer@fitcore.com',      label: 'Demo' },
-        test: { email: 'test_trainer@fitcore.com', label: 'Test' },
-    },
-    athlete: {
-        demo: { email: 'nacho@fitcore.com',        label: 'Demo' },
-        test: { email: 'test_athlete@fitcore.com', label: 'Test' },
-    },
-};
-
 export default function Login() {
     const navigate = useNavigate();
+    // Where to go after login: back to an invitation page when it sent us here
+    // (only /invite/... paths, so this can't be used as an open redirect).
+    const from = useLocation().state?.from;
+    const afterLogin = typeof from === 'string' && /^\/invite\/[\w-]+$/.test(from) ? from : '/dashboard';
 
     // `role` drives the copy shown on the left panel and the demo credentials hint
-    const [role,     setRole]     = useState('trainer');
+    const [role,     setRole]     = useState('athlete');
     const [email,    setEmail]    = useState('');
     const [password, setPassword] = useState('');
     const [remember, setRemember] = useState(false);
@@ -91,9 +68,6 @@ export default function Login() {
     useEffect(() => {
         if (isAuthenticated()) navigate('/dashboard', { replace: true });
     }, [navigate]);
-
-    // The hint pair (demo + test) for the currently selected role
-    const hints = DEMO_HINTS[role];
 
     // Client-side validation before hitting the API — avoids a round trip for obvious errors
     function validate() {
@@ -118,20 +92,12 @@ export default function Login() {
             await doLogin(email, password);
             // Show success state briefly so the user gets visual feedback before navigation
             setSuccess(true);
-            setTimeout(() => navigate('/dashboard', { replace: true }), 600);
+            setTimeout(() => navigate(afterLogin, { replace: true }), 600);
         } catch (err) {
             setError(err.message || 'Credenciales incorrectas.');
         } finally {
             setLoading(false);
         }
-    }
-
-    // Pre-fills the form with one of the hint accounts (demo or test) for the active
-    // role so testers don't have to type them manually
-    function fillHint(which) {
-        setEmail(hints[which].email);
-        setPassword('123456');
-        setError('');
     }
 
     return (
@@ -190,16 +156,6 @@ export default function Login() {
                     <div className="role-tabs fade-in">
                         <button
                             type="button"
-                            className={`role-tab${role === 'trainer' ? ' active' : ''}`}
-                            onClick={() => { setRole('trainer'); setError(''); setEmail(''); setPassword(''); }}
-                        >
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
-                                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
-                            </svg>
-                            Entrenador
-                        </button>
-                        <button
-                            type="button"
                             className={`role-tab${role === 'athlete' ? ' active' : ''}`}
                             onClick={() => { setRole('athlete'); setError(''); setEmail(''); setPassword(''); }}
                         >
@@ -209,28 +165,16 @@ export default function Login() {
                             </svg>
                             Atleta
                         </button>
-                    </div>
-
-                    {/* Credentials hint — exposes both the "demo" account (realistic data,
-                        not seeded) and the "test" account (seeded by database/seed.sql).
-                        Clicking either label prefills the form with that account. */}
-                    <div className="hint-box fade-in">
-                        <div>
-                            {hints.demo.label}: <strong>{hints.demo.email}</strong> / <strong>123456</strong>
-                            {' — '}
-                            <span
-                                style={{ color: 'var(--accent)', cursor: 'pointer', textDecoration: 'underline' }}
-                                onClick={() => fillHint('demo')}
-                            >Autocompletar</span>
-                        </div>
-                        <div>
-                            {hints.test.label}: <strong>{hints.test.email}</strong> / <strong>123456</strong>
-                            {' — '}
-                            <span
-                                style={{ color: 'var(--accent)', cursor: 'pointer', textDecoration: 'underline' }}
-                                onClick={() => fillHint('test')}
-                            >Autocompletar</span>
-                        </div>
+                        <button
+                            type="button"
+                            className={`role-tab${role === 'trainer' ? ' active' : ''}`}
+                            onClick={() => { setRole('trainer'); setError(''); setEmail(''); setPassword(''); }}
+                        >
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                            </svg>
+                            Entrenador
+                        </button>
                     </div>
 
                     {/* Inline error banner — only rendered when there is an active error message */}
@@ -298,16 +242,13 @@ export default function Login() {
                         </button>
                     </form>
 
-                    {/* SSO section — Google login is wired up as a separate auth flow */}
-                    <div className="divider">
-                        <div className="divider-line"/>
-                        <span className="divider-text">o continuar con</span>
-                        <div className="divider-line"/>
+                    {/* Signup link for the selected tab. The coach page still asks
+                        for the registration code. */}
+                    <div style={{ textAlign: 'center', marginTop: 20 }}>
+                        <Link to={role === 'trainer' ? '/coach-signup' : '/athlete-signup'} className="forgot-link">
+                            {role === 'trainer' ? '¿Sos entrenador?' : '¿Sos atleta?'} Creá tu cuenta gratis
+                        </Link>
                     </div>
-
-                    <button className="btn-sso" type="button">
-                        <IconGoogle/> Continuar con Google
-                    </button>
 
                     {/* Footer shows copyright and a small badge with the active role */}
                     <div className="login-footer">
