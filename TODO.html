@@ -207,6 +207,7 @@ const DAYS = [
       { text: 'Catálogo de coaches (página con acceso desde el sidebar)', detail: 'Solo coaches (no ejercicios). Tabla coach_profiles (bio, especialidad, precio, listed, accepting). GET /api/coaches. El atleta elige un coach y envía una solicitud; el coach la acepta o rechaza (el atleta puede pedir a varios). Al aceptar se crea el vínculo y la suscripción.', cats: ['db','be','fe'] },
       { text: 'Tablas y páginas de facturación (billing)', detail: 'Tablas subscriptions (athlete_id, coach_id, monthly_price, status, current_period_end) y billing_charges (monto del atleta, porcentaje, fee fijo, payout al coach, status, provider_ref vacío). Página de facturación para coach (ingresos y comisiones por atleta) y para atleta (su plan y cargos). Sin pasarela de pago por ahora: activación manual.', cats: ['db','be','fe'] },
       { text: 'Definir el modelo de cobro del plan mensual (más adelante)', detail: 'Pendiente de definir: el plan mensual del coach es un porcentaje del pago mensual del atleta + un fee fijo por mes. Falta decidir el porcentaje, el fee, si el precio al atleta lo fija el coach o es fijo, y el proveedor de pagos. No trabajar hasta decidirlo.', cats: ['be','db'] },
+      { text: '[Bug] Aceptar invitación con un atleta que ya tiene cuenta', detail: 'No funciona en las pruebas locales (feat_day1). Esperado: un atleta logueado ve "Aceptar invitación" y se suma al coach; "Ya tengo cuenta" hace login y vuelve a la invitación. Falta investigar la causa.', cats: ['fe','be'] },
     ]
   },
   {
