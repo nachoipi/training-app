@@ -15,6 +15,9 @@ const TYPE_ICON = {
     session_reviewed: 'check',
     plan_assigned: 'clipboard',
     plan_updated: 'clipboard',
+    coach_invite: 'users',
+    invite_accepted: 'check',
+    invite_rejected: 'close',
 };
 
 export function NotificationPanel({ open, count, onClose, onSelect, onChanged }) {

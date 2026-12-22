@@ -20,21 +20,24 @@ export const UserModel = {
         );
     },
 
-    // Includes password_hash for the login flow (bcrypt compare in the controller).
-    findByEmail: async (email) => {
+    // Login lookup by email or username (usernames cannot contain '@'). Includes
+    // password_hash for the bcrypt compare in the controller.
+    findByLogin: async (login) => {
+        const value = String(login).trim();
+        const column = value.includes('@') ? 'LOWER(email)' : 'username';
         const rows = await query(
-            `SELECT id, email, password_hash, role, name, avatar
+            `SELECT id, email, password_hash, role, name, username, avatar
                FROM users
-              WHERE LOWER(email) = LOWER($1)
+              WHERE ${column} = LOWER($1)
               LIMIT 1`,
-            [String(email).trim()]
+            [value]
         );
         return rows[0] || null;
     },
 
     findById: async (id) => {
         const rows = await query(
-            `SELECT id, email, role, name, avatar, created_at AS "createdAt"
+            `SELECT id, email, role, name, username, avatar, created_at AS "createdAt"
                FROM users
               WHERE id = $1
               LIMIT 1`,
@@ -59,18 +62,28 @@ export const UserModel = {
         return rows.length > 0;
     },
 
-    // Updates the three user-editable profile fields and returns the canonical
+    // Same idea as existsEmail, for the unique handle.
+    existsUsername: async (username, excludeId) => {
+        const rows = await query(
+            `SELECT 1 FROM users WHERE username = LOWER($1) AND id <> $2 LIMIT 1`,
+            [username, excludeId]
+        );
+        return rows.length > 0;
+    },
+
+    // Updates the user-editable profile fields and returns the canonical
     // row so the controller can echo it back (and re-issue the JWT with fresh
     // claims). Never touches password_hash or role — those have separate flows.
-    updateProfile: async (id, { name, email, avatar }) => {
+    updateProfile: async (id, { name, email, username, avatar }) => {
         const rows = await query(
             `UPDATE users
                 SET name   = $2,
                     email  = $3,
-                    avatar = $4
+                    avatar = $4,
+                    username = COALESCE($5, username)
               WHERE id = $1
-              RETURNING id, email, role, name, avatar`,
-            [id, name, email, avatar]
+              RETURNING id, email, role, name, username, avatar`,
+            [id, name, email, avatar, username ?? null]
         );
         return rows[0] || null;
     },
@@ -143,25 +156,4 @@ export const UserModel = {
         else await query(sql, [athleteId, trainerId]);
     },
 
-    // Links an EXISTING athlete that has no active professional yet (same rule
-    // as before the multi-coach change: adding a coach to an athlete who already
-    // works with someone needs the athlete's consent, i.e. an invite link).
-    // Returns null when the email is unknown, not an athlete, or already linked
-    // (callers must not reveal which).
-    linkAthleteByEmail: async (trainerId, email) => {
-        const rows = await query(
-            `INSERT INTO athlete_professionals (athlete_id, professional_id, kind, status)
-             SELECT u.id, $1, 'coach', 'active'
-               FROM users u
-              WHERE LOWER(u.email) = LOWER($2) AND u.role = 'athlete'
-                AND NOT EXISTS (SELECT 1 FROM athlete_professionals ap
-                                 WHERE ap.athlete_id = u.id AND ap.status = 'active')
-             ON CONFLICT (athlete_id, professional_id) DO NOTHING
-             RETURNING athlete_id`,
-            [trainerId, String(email).trim()]
-        );
-        if (!rows[0]) return null;
-        const athlete = await query(`SELECT id, name, email, avatar FROM users WHERE id = $1`, [rows[0].athlete_id]);
-        return athlete[0] || null;
-    },
 };

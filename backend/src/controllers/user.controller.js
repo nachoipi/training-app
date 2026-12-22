@@ -1,5 +1,5 @@
 // User-self controller. Owns PATCH /api/users/me — updates the authenticated
-// user's own profile fields (name, email, avatar). Password changes and
+// user's own profile fields (name, email, username, avatar). Password changes and
 // session issuance live in auth.controller.js; this file deliberately re-uses
 // createToken so an email/name/avatar update produces a fresh JWT with
 // up-to-date claims (Option 2 in the plan).
@@ -16,13 +16,17 @@ import { createToken } from '../services/auth.service.js';
 export const updateMe = async (req, res, next) => {
     try {
         // Body already validated/trimmed by validate(updateMeSchema).
-        const { name, email, avatar } = req.body;
+        const { name, email, username, avatar } = req.body;
 
         if (await UserModel.existsEmail(email, req.user.userId)) {
             return res.status(409).json({ error: 'Ese email ya está en uso.' });
         }
 
-        const updated = await UserModel.updateProfile(req.user.userId, { name, email, avatar });
+        if (username && await UserModel.existsUsername(username, req.user.userId)) {
+            return res.status(409).json({ error: 'Ese usuario ya está en uso.' });
+        }
+
+        const updated = await UserModel.updateProfile(req.user.userId, { name, email, username, avatar });
         if (!updated) return res.status(404).json({ error: 'Usuario no encontrado.' });
 
         // Re-issue the token so subsequent requests see the new name/email/avatar

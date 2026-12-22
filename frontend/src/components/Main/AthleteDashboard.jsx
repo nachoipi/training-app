@@ -3,6 +3,7 @@
 // arrays that Dashboard.jsx already loads, so it adds no API calls. Rendered by
 // Main/index.jsx under the `my-dashboard` section.
 
+import { InvitationCard } from './InvitationCard.jsx';
 import React from 'react';
 import { Icon } from '../Icon/index.jsx';
 import { formatDate, visibleInPlan, carriedExerciseFeedback, planTitle } from '../../utils/helpers.js';
@@ -58,7 +59,7 @@ function computeStats(plan, logs) {
     };
 }
 
-export function AthleteDashboard({ user, planifications = [], sessionLogs = [], onOpenSession, onNavigate }) {
+export function AthleteDashboard({ user, planifications = [], sessionLogs = [], onOpenSession, onNavigate, inboxCount, onInboxChange }) {
     const firstName = (user?.name || '').split(' ')[0];
     const plan = getActivePlan(planifications, sessionLogs);
 
@@ -69,6 +70,7 @@ export function AthleteDashboard({ user, planifications = [], sessionLogs = [], 
         return (
             <section className="section">
                 {header}
+                <InvitationCard refreshKey={inboxCount} onAnswered={onInboxChange} />
                 <p className="profile-empty">Todavía no tenés una planificación asignada.</p>
             </section>
         );
@@ -96,6 +98,7 @@ export function AthleteDashboard({ user, planifications = [], sessionLogs = [], 
     return (
         <section className="section athlete-dashboard">
             {header}
+            <InvitationCard refreshKey={inboxCount} onAnswered={onInboxChange} />
 
             <div className="dash-hero">
                 <div className="dash-hero-label">{planTitle(plan)}</div>

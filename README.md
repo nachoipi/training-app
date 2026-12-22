@@ -76,6 +76,20 @@ npm run db:test:reset            # creates fitcore_test: schema + seed + seed.te
 npm run dev:test                 # same API on :3000, reading .env.test
 ```
 
+**Postgres not up?** If the app or `db:test:reset` can't connect to
+`localhost:5432` (check with `pg_isready -h localhost`), start it:
+
+```bash
+brew services run postgresql@17      # this time only, not at login
+```
+
+```bash
+brew services start postgresql@17    # or: also start it at every login
+```
+
+The running API reconnects by itself, so just reload the page. `/api/health` can
+answer `ok` while Postgres is down, because it doesn't query the database.
+
 The boot log prints `DB: localhost/fitcore_test` (or the Supabase host), and the
 app shows a red "Base de datos de prueba local" banner on every screen
 (`.env.test` sets `APP_ENV=test`), so you always know which database you are on. `db:test:reset` only accepts a localhost
@@ -95,7 +109,7 @@ pg_dump "<supabase DATABASE_URL>" --data-only --table=public.exercises --no-owne
 
 ## Accounts
 
-Only the two test accounts below are seeded by `database/seed.sql`. Athletes sign up at `/athlete-signup` (free) or through a trainer's invitation link (`/invite/:token`); coaches use `/coach-signup` (Login, trainer tab) with `TRAINER_SIGNUP_CODE`. The Login page no longer lists or autofills any account.
+Only the two test accounts below are seeded by `database/seed.sql`. Athletes sign up at `/athlete-signup` (trainers invite them from the app); coaches use `/coach-signup` (Login, trainer tab), open to anyone. The Login page no longer lists or autofills any account.
 
 | Role    | Email                    | Password | Notes                |
 |---------|--------------------------|----------|----------------------|
@@ -121,6 +135,14 @@ Workflow order: **start-task → investigate → plan → testing → commit →
 
 ## Changelog
 
+### 2026-12-19 (invitations and usernames)
+- **Changed**: "+ Agregar Alumno" is one field (email or username). Every invite must be accepted or rejected by the athlete (from Inicio). Alumnos shows each unanswered invite as Invitación pendiente / Registro pendiente (email with no account yet) / Rechazada / Expirada with "Revocar" / "Quitar". No link is handed out: the athlete sees a full-screen invitation right after logging in, or after creating an account with the invited email. A pending invite can't be sent twice.
+- **Added**: usernames (signup, "Mi Perfil"); login accepts email or username. `GET /api/invitations`, `POST /api/invitations/:id/accept|reject`.
+- **Removed**: invite links (`/invite/:token` page, `/api/auth/invite/:token*`, `/api/auth/register-athlete`, `token` on `/api/auth/register`). A pending invite is matched to a new account by email.
+- **Changed**: coach signup no longer asks for a code (`TRAINER_SIGNUP_CODE` removed; rate limit only).
+- **Removed**: `POST /api/athletes/link` (it linked an athlete without their consent).
+- **Migration**: `database/migrations/2026-12-19_usernames_invites.sql`. Apply it on Supabase **before** deploying this backend.
+
 ### 2026-12-14 (input validation)
 - **Added**: Zod validation for session saves (`POST /api/session-logs`, unknown fields kept), Registro entries (`POST /api/sessions`) and the `days` filter of `/api/stats`.
 - **Fixed**: server errors no longer send internal error text to the browser; malformed or oversized requests answer "Solicitud inválida."
@@ -128,7 +150,7 @@ Workflow order: **start-task → investigate → plan → testing → commit →
 
 ### 2026-12-14 (signup: free athletes and coaches)
 - **Added**: `POST /api/auth/register` + `/athlete-signup` page (linked from Login): free athlete signup, or invited athlete when a `token` is sent. The role is never taken from the body.
-- **Added**: coach signup — `/coach-signup` (linked from the Login trainer tab) + `POST /api/auth/register-coach`, guarded by `TRAINER_SIGNUP_CODE` (empty = disabled). Set it in Render to enable it.
+- **Added**: coach signup — `/coach-signup` (linked from the Login trainer tab) + `POST /api/auth/register-coach`, first guarded by a signup code; the code was later removed and signup is open.
 - **Added**: `requireCoach` — an athlete with no coach gets 403 on plans, session logs, Registro and stats; in the app the coach-only tabs open an empty page explaining how to get a coach, while Rutinas (they can create them) and Ejercicios work. `GET /api/auth/me` returns `hasCoach`.
 - **Changed**: Login shows the Atleta tab first (selected by default), then Entrenador; each tab links to its own signup page.
 
@@ -189,8 +211,8 @@ Workflow order: **start-task → investigate → plan → testing → commit →
 
 ### 2026-10-09 (trainer ↔ athlete link)
 - **Each athlete has their own trainer**: new `users.trainer_id`. Trainers now only see and manage their own athletes' planifications, session logs, routines, sessions, stats and chat; reviewing or editing anything of another trainer's athlete answers 404. The exercise catalog stays shared. Chat/notification pairing now uses the real link instead of "creator of the latest plan".
-- **Adding athletes**: "+ Agregar Alumno" on Alumnos opens a modal to link an existing athlete without a trainer by email, or to generate a single-use invitation link (7 days, revocable, pending list). The athlete opens `/invite/<token>`, creates their own profile and is linked automatically. Public invite routes are rate limited per IP.
-- **Backend**: `GET|POST /api/athletes/invites`, `DELETE /api/athletes/invites/:id`, `POST /api/athletes/link`, `GET /api/auth/invite/:token`, `POST /api/auth/register-athlete`. Reassigning an athlete is out of scope (manual SQL). **Apply `database/migrations/2026-10-09_trainer_athlete_link.sql` on existing databases before deploying** (it backfills `trainer_id` from each athlete's latest plan; athletes with no plan stay unlinked until a trainer adds them).
+- **Adding athletes**: "+ Agregar Alumno" takes an email or username and creates a single-use invitation (7 days, revocable) that the athlete accepts or rejects; states show in the Alumnos list. No email is sent yet (see `TODO.html`).
+- **Backend**: `GET|POST /api/athletes/invites`, `DELETE /api/athletes/invites/:id`, `GET /api/auth/invite/:token`, `POST /api/auth/register-athlete`. Reassigning an athlete is out of scope (manual SQL). **Apply `database/migrations/2026-10-09_trainer_athlete_link.sql` on existing databases before deploying** (it backfills `trainer_id` from each athlete's latest plan; athletes with no plan stay unlinked until a trainer adds them).
 
 ### 2026-10-08 (notifications + chat)
 - **Notification centre (bell) + chat centre**: Two icon buttons to the right of the avatar in the TopBar for both roles, each with an unread badge. Each screen's title + subtitle now live in the top bar (portal via `SectionTitle`) instead of an in-page header, saving vertical space. On mobile both roles get a slim bar (title + bell + chat) and the profile avatar lives in the BottomNav (trainers now get it too, as the 7th slot). Panels are a popover on desktop and a full-screen sheet on mobile. Unread counts come from one polled endpoint (`GET /api/inbox/summary`, every 25s, paused while the tab is hidden; no websockets).

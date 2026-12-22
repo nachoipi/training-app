@@ -1,60 +1,89 @@
-// Data layer for `athlete_invites`: single-use signup links a trainer gives to
-// an athlete who has no profile yet. Only the sha256 of the random token is
-// stored (a DB leak never exposes usable links). Used by athlete.controller.js
-// (create / list / revoke) and auth.controller.js (lookup / consume).
+// Data layer for `athlete_invites`: single-use coach invitations, for athletes
+// with or without an account, answered inside the app. `token_hash` is a leftover of the old
+// invite links: still NOT NULL, filled with random data and never read. Used by
+// athlete/invitation/auth controllers and services/invite.service.js.
 import crypto from 'crypto';
 import { query } from '../config/db.js';
 
 const INVITE_TTL_DAYS = 7;
 
-export const hashToken = (token) =>
-    crypto.createHash('sha256').update(String(token)).digest('hex');
+// Still answerable.
+const OPEN = `used_at IS NULL AND rejected_at IS NULL AND expires_at > now()`;
 
 export const InviteModel = {
-    // Returns the row plus the RAW token, which is shown to the trainer once.
-    create: async ({ trainerId, email, name }) => {
-        const token = crypto.randomBytes(32).toString('base64url');
+    // One row per invitee: returns { duplicate: true } while this coach already
+    // has a pending invite for the person. A rejected or
+    // expired one is replaced; `replaced` lists those rows so the caller can drop
+    // their notifications.
+    create: async ({ trainerId, email, athleteId }) => {
+        const same = `trainer_id = $1 AND used_at IS NULL AND (LOWER(email) = LOWER($2) OR athlete_id = $3)`;
+        const who = [trainerId, email || null, athleteId || null];
+        const pending = await query(`SELECT 1 FROM athlete_invites WHERE ${same} AND ${OPEN} LIMIT 1`, who);
+        if (pending.length) return { duplicate: true };
+        const replaced = await query(
+            `DELETE FROM athlete_invites WHERE ${same} RETURNING id, athlete_id AS "athleteId"`, who);
         const rows = await query(
-            `INSERT INTO athlete_invites (trainer_id, token_hash, email, name, expires_at)
+            `INSERT INTO athlete_invites (trainer_id, token_hash, email, athlete_id, expires_at)
              VALUES ($1, $2, $3, $4, now() + ($5 || ' days')::interval)
-             RETURNING id, email, name, created_at AS "createdAt", expires_at AS "expiresAt"`,
-            [trainerId, hashToken(token), email || null, name || null, String(INVITE_TTL_DAYS)]
-        );
-        return { ...rows[0], token };
+             RETURNING id`,
+            [trainerId, crypto.randomBytes(32).toString('hex'), email || null, athleteId || null, String(INVITE_TTL_DAYS)]);
+        return { id: rows[0].id, replaced };
     },
 
-    // Pending = not used and not expired. Revoked invites are deleted.
-    listPending: (trainerId) => query(
-        `SELECT id, email, name, created_at AS "createdAt", expires_at AS "expiresAt"
-           FROM athlete_invites
-          WHERE trainer_id = $1 AND used_at IS NULL AND expires_at > now()
-          ORDER BY created_at DESC`, [trainerId]),
+    // The coach's unanswered, rejected and expired invites (accepted ones show
+    // up as athletes). `registered` says whether the invitee has an account, so
+    // the coach can tell "waiting for signup" from "waiting for an answer".
+    listForTrainer: async (trainerId) => {
+        const rows = await query(
+            `SELECT i.id, i.expires_at AS "expiresAt",
+                    COALESCE(i.email, '@' || u.username) AS label,
+                    i.athlete_id IS NOT NULL AS registered,
+                    CASE WHEN i.rejected_at IS NOT NULL THEN 'rejected'
+                         WHEN i.expires_at <= now() THEN 'expired'
+                         ELSE 'pending' END AS status
+               FROM athlete_invites i LEFT JOIN users u ON u.id = i.athlete_id
+              WHERE i.trainer_id = $1 AND i.used_at IS NULL
+              ORDER BY i.created_at DESC`, [trainerId]);
+        return rows;
+    },
 
-    // Only the owning trainer can revoke, and only while still unused.
+    // Pending invites addressed to an existing account (the athlete's Inicio card).
+    listForAthlete: (athleteId) => query(
+        `SELECT i.id, u.name AS "trainerName", i.expires_at AS "expiresAt"
+           FROM athlete_invites i JOIN users u ON u.id = i.trainer_id
+          WHERE i.athlete_id = $1 AND ${OPEN.replace(/(used_at|rejected_at|expires_at)/g, 'i.$1')}
+          ORDER BY i.created_at DESC`, [athleteId]),
+
+    // Gives a new account the pending invites sent to its email; it still has to
+    // accept each one. Returns [{ id, trainerName }] to notify. Emails are not
+    // verified yet (see TODO.html).
+    attachByEmail: async (client, athleteId, email) => {
+        const res = await client.query(
+            `UPDATE athlete_invites SET athlete_id = $1
+              WHERE athlete_id IS NULL AND LOWER(email) = LOWER($2) AND ${OPEN}
+              RETURNING id, (SELECT name FROM users t WHERE t.id = athlete_invites.trainer_id) AS "trainerName"`,
+            [athleteId, email]);
+        return res.rows;
+    },
+
+    // Only the owning trainer can revoke / clear, and never an accepted one.
     revoke: async (trainerId, id) => {
         const rows = await query(
-            `DELETE FROM athlete_invites WHERE id = $1 AND trainer_id = $2 AND used_at IS NULL RETURNING id`,
+            `DELETE FROM athlete_invites WHERE id = $1 AND trainer_id = $2 AND used_at IS NULL
+             RETURNING id, athlete_id AS "athleteId"`,
             [id, trainerId]);
-        return rows.length > 0;
-    },
-
-    // Valid = exists, unused, unexpired. Joins the trainer's name for the signup page.
-    findValid: async (token) => {
-        const rows = await query(
-            `SELECT i.id, i.trainer_id AS "trainerId", i.email, i.name, u.name AS "trainerName"
-               FROM athlete_invites i JOIN users u ON u.id = i.trainer_id
-              WHERE i.token_hash = $1 AND i.used_at IS NULL AND i.expires_at > now()
-              LIMIT 1`, [hashToken(token)]);
         return rows[0] || null;
     },
 
-    // Inside a transaction: atomically claims the invite (the WHERE makes a
-    // second concurrent use fail). Returns the invite row or null.
-    claim: async (client, token) => {
+    // Inside a transaction: atomically claims an open invite (the WHERE makes a
+    // second concurrent use fail). `accept: false` marks
+    // it rejected instead. Returns the row or null.
+    claim: async (client, id, accept = true) => {
         const res = await client.query(
-            `UPDATE athlete_invites SET used_at = now()
-              WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
-              RETURNING id, trainer_id AS "trainerId", email`, [hashToken(token)]);
+            `UPDATE athlete_invites SET ${accept ? 'used_at' : 'rejected_at'} = now()
+              WHERE id = $1 AND ${OPEN}
+              RETURNING id, trainer_id AS "trainerId", athlete_id AS "athleteId", email`,
+            [id]);
         return res.rows[0] || null;
     },
 

@@ -1,11 +1,12 @@
 // "Mi Perfil" section. Renders the authenticated user's profile and an inline
-// edit form for name/email/avatar. Wired into Main/index.jsx under the
+// edit form for name/email/username/avatar. Wired into Main/index.jsx under the
 // 'profile' section key. On save, lifts the updated user back to Dashboard via
 // onProfileUpdated so the sidebar/BottomNav refresh instantly.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { userService } from '../../services/userService.js';
-import { setCurrentUser, setToken } from '../../services/authService.js';
+import { setCurrentUser, setToken, fetchMe } from '../../services/authService.js';
 import { Icon } from '../Icon/index.jsx';
+import { USERNAME_RE, USERNAME_HELP } from '../../utils/constants.js';
 
 // Curated emoji grid for the avatar. Matches the DB VARCHAR(8) column and
 // avoids platform-specific glyphs that an unconstrained input would allow.
@@ -24,6 +25,12 @@ export function Profile({ user, onShowToast, onProfileUpdated, theme, onToggleTh
     const [email,  setEmail]  = useState(user?.email  || '');
     const [avatar, setAvatar] = useState(user?.avatar || '');
     const [saving, setSaving] = useState(false);
+    const [username, setUsername] = useState('');
+    // Read from the API: sessions started before usernames don't have it cached.
+    const [savedUsername, setSavedUsername] = useState(user?.username || '');
+    useEffect(() => {
+        fetchMe().then(r => setSavedUsername(r.user.username || '')).catch(() => {});
+    }, []);
 
     if (!user) {
         return (
@@ -36,6 +43,7 @@ export function Profile({ user, onShowToast, onProfileUpdated, theme, onToggleTh
     function startEdit() {
         setName(user.name || '');
         setEmail(user.email || '');
+        setUsername(savedUsername);
         setAvatar(user.avatar || '');
         setEditing(true);
     }
@@ -56,6 +64,11 @@ export function Profile({ user, onShowToast, onProfileUpdated, theme, onToggleTh
             onShowToast('Email inválido.', 'error');
             return;
         }
+        const cleanUsername = username.trim().toLowerCase();
+        if (cleanUsername && !USERNAME_RE.test(cleanUsername)) {
+            onShowToast(USERNAME_HELP, 'error');
+            return;
+        }
         setSaving(true);
         try {
             // Backend returns { user, token } — the token has fresh claims so
@@ -63,10 +76,12 @@ export function Profile({ user, onShowToast, onProfileUpdated, theme, onToggleTh
             const { user: updated, token } = await userService.updateMe({
                 name: cleanName,
                 email: cleanEmail,
+                username: cleanUsername || undefined,
                 avatar,
             });
             setCurrentUser(updated);
             setToken(token);
+            setSavedUsername(updated.username);
             onProfileUpdated(updated);
             onShowToast('Perfil actualizado');
             setEditing(false);
@@ -100,6 +115,10 @@ export function Profile({ user, onShowToast, onProfileUpdated, theme, onToggleTh
                             <span className="profile-field-value">{user.name}</span>
                         </div>
                         <div className="profile-field">
+                            <span className="profile-field-label">Usuario</span>
+                            <span className="profile-field-value">{savedUsername && `@${savedUsername}`}</span>
+                        </div>
+                        <div className="profile-field">
                             <span className="profile-field-label">Email</span>
                             <span className="profile-field-value">{user.email}</span>
                         </div>
@@ -119,6 +138,17 @@ export function Profile({ user, onShowToast, onProfileUpdated, theme, onToggleTh
                                 maxLength={120}
                                 onChange={e => setName(e.target.value)}
                                 required
+                            />
+                        </label>
+
+                        <label className="profile-form-field">
+                            <span className="profile-field-label">Usuario</span>
+                            <input
+                                type="text"
+                                value={username}
+                                maxLength={30}
+                                autoCapitalize="none"
+                                onChange={e => setUsername(e.target.value)}
                             />
                         </label>
 

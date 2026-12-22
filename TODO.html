@@ -74,6 +74,16 @@
   .cat-fe { background: rgba(79,195,247,0.1); color: var(--accent2); }
   .cat-db { background: rgba(76,175,130,0.1); color: var(--green); }
 
+  .hdr-btn { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; flex-shrink: 0; }
+  .hdr-btn:hover { border-color: var(--accent); color: var(--text); }
+  .task-del { width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 15px; line-height: 1; cursor: pointer; flex-shrink: 0; opacity: 0.45; }
+  .task:hover .task-del { opacity: 1; }
+  .task-del:hover { border-color: var(--red); color: var(--red); }
+  .add-row { padding: 10px 20px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .add-row input { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--accent); background: var(--bg); color: var(--text); font: inherit; }
+  .add-row small { color: var(--muted); font-size: 11px; }
+  .day-block.complete { opacity: 0.75; }
+  .day-block.complete .day-title { text-decoration: line-through; color: var(--muted); }
   .empty-day { padding: 16px 20px; color: var(--muted); font-size: 13px; font-style: italic; }
 </style>
 </head>
@@ -182,6 +192,79 @@ const DAYS = [
     ]
   },
 
+  // ─── Fase 6 en adelante — de coach 1 a 1 a negocio del coach y gimnasio local ───
+  // Inspirado en fitcorecenter.com (SaaS de gimnasios, Perú): referencia de producto, NO de marca ni de copy.
+  // Orden de trabajo, un paso por vez (cada uno se puede lanzar solo). Lo de hardware de gimnasio (torniquetes, huella, aforo, cámaras) queda fuera.
+  // Antes de cada paso: start-task → investigate → plan → testing → commit → finish-task.
+  {
+    day: 'Paso 0',
+    title: 'Posicionamiento y nombre',
+    tag: 'infra',
+    tasks: [
+      { text: 'Decidir posicionamiento y nombre', detail: 'fitcorecenter.com también se llama "FitCore" (gimnasios, Perú). Definir si competimos en el segmento Personal Trainer + gimnasio local, qué nos diferencia (entrenamiento en vivo y feedback por ejercicio) y si conviene cambiar el nombre antes de lanzar públicamente.', cats: ['fe'] },
+      { text: 'Resolver la rama actual antes de empezar', detail: 'feat/account-and-invite-fix tiene ~40 archivos sin commitear (usernames + invitaciones). Cerrarla (commit / PR / merge) antes de crear la rama del Paso 1 desde main.', cats: ['be','fe'] },
+    ]
+  },
+  {
+    day: 'Paso 1',
+    title: 'Página pública del coach',
+    tag: 'feature',
+    tasks: [
+      { text: 'Tabla coach_profiles y edición desde Mi Perfil', detail: 'Bio, especialidad, ciudad, foto, colores, paquetes/precios, redes y flag "página activa". Reusa el username como URL. Migración nueva + RLS habilitado.', cats: ['db','be','fe'] },
+      { text: 'Página pública /c/<username> (sin login)', detail: 'GET /api/public/coaches/:username devuelve solo campos públicos; 404 si la página no está activa (nunca filtrar emails ni ids internos). Rate limit por IP.', cats: ['be','fe'] },
+      { text: 'Diseños y personalización', detail: 'Empezar con 2–3 plantillas con color y foto propios; botón aleatorio y más diseños después.', cats: ['fe'] },
+      { text: 'Botón "Quiero entrenar contigo"', detail: 'Formulario corto (nombre, contacto, mensaje) que crea el lead del Paso 2; en este paso puede guardarse solo como lead sin gestión. Anti-spam: rate limit + honeypot.', cats: ['fe','be'] },
+      { text: 'Compartir: link, QR y vista previa', detail: 'Botón "Copiar link" y QR en Mi Perfil; metadatos Open Graph para que se vea bien en WhatsApp e Instagram.', cats: ['fe'] },
+    ]
+  },
+  {
+    day: 'Paso 2',
+    title: 'Interesados (CRM del coach)',
+    tag: 'feature',
+    tasks: [
+      { text: 'Tabla leads con origen y estado', detail: 'coach_id, nombre, contacto, mensaje, origen (?src=instagram|whatsapp|…), estado nuevo / contactado / invitado / cliente / descartado. Toda lectura y escritura acotada al coach dueño (404 en id ajeno).', cats: ['db','be'] },
+      { text: 'Sección "Interesados" en el panel del coach', detail: 'Lista con filtro por estado y origen, contador de nuevos en el Inicio y notificación al coach cuando entra uno (reusa notify.service).', cats: ['fe'] },
+      { text: 'Convertir interesado en invitación', detail: 'Un clic crea la invitación existente (POST /api/athletes/invites) con el email o contacto del lead y marca el lead como "invitado"; al aceptar pasa a "cliente".', cats: ['fe','be'] },
+    ]
+  },
+  {
+    day: 'Paso 3',
+    title: 'Gimnasio local (varios coaches)',
+    tag: 'feature',
+    tasks: [
+      { text: 'Diseño: gimnasio encima del modelo por coach', detail: 'Tablas gyms y gym_members (coach, rol owner/coach). NO reemplaza athlete_professionals: cada coach sigue viendo solo sus planes y atletas. El gimnasio agrega vista compartida, biblioteca común y rol dueño. Documentar la decisión antes de codear.', cats: ['db','be'] },
+      { text: 'Alta de gimnasio y página /g/<slug>', detail: 'El dueño crea el gimnasio (nombre, logo, colores, sedes, horarios) y su página pública lista a sus coaches con enlace a cada /c/<username>. Los leads del gimnasio se reparten o asignan a un coach.', cats: ['be','fe','db'] },
+      { text: 'Invitar coaches al gimnasio', detail: 'Mismo patrón de invitación con token (el coach siempre acepta). El dueño puede quitar a un coach: sus atletas siguen vinculados al coach, no al gimnasio.', cats: ['be','fe'] },
+      { text: 'Biblioteca compartida de rutinas y ejercicios del gimnasio', detail: 'Rutinas y ejercicios propios del gimnasio visibles para todos sus coaches, además del catálogo global.', cats: ['be','fe','db'] },
+      { text: 'Panel del dueño', detail: 'Coaches, atletas activos y sesiones completadas del gimnasio (agregados, sin exponer el detalle de planes de otros coaches salvo que el coach lo permita).', cats: ['fe','be'] },
+    ]
+  },
+  {
+    day: 'Paso 4',
+    title: 'Paquetes y cobros',
+    tag: 'feature',
+    tasks: [
+      { text: 'Paquetes del coach (mensual o por sesiones)', detail: 'Retoma "Tablas y páginas de facturación" del grupo Registro. Los paquetes se muestran en la página pública del Paso 1.', cats: ['db','be','fe'] },
+      { text: 'Suscripción del atleta y vencimientos', detail: 'Estado activo / por vencer / vencido, vista "¿quién no pagó?" y aviso al coach antes del vencimiento.', cats: ['be','fe','db'] },
+      { text: 'Registro manual de pagos', detail: 'Efectivo / transferencia / Yape-Plin anotados por el coach (sin pasarela todavía). Caja del mes por coach y por gimnasio.', cats: ['fe','be'] },
+      { text: 'Pasarela de pago (más adelante)', detail: 'Cobro online con proveedor; definir el modelo de cobro de la plataforma (% o fee fijo). Pendiente de decisión de negocio.', cats: ['be','fe'] },
+    ]
+  },
+  {
+    day: 'Paso 5',
+    title: 'Más valor para el atleta y el coach',
+    tag: 'feature',
+    tasks: [
+      { text: 'Rutinas automáticas por objetivo', detail: 'Genera un borrador de plan según objetivo, días por semana y equipo disponible; el coach lo edita en el editor existente antes de publicar.', cats: ['fe','be'] },
+      { text: 'Catálogo de ejercicios: filtros por músculo, equipo y dificultad', detail: 'Conecta con el QA de media pendiente y con "Mejoras a Ejercicios".', cats: ['fe','be','db'] },
+      { text: 'Nutrición: dietas y kardex de progreso', detail: 'Plan de comidas asignado por coach o nutricionista (kind ya soportado en athlete_professionals) y registro de peso/medidas con gráfico.', cats: ['fe','be','db'] },
+      { text: 'App instalable (PWA) para el atleta', detail: 'Manifest, ícono y offline básico del plan del día; evaluar tiendas después. Ya hay wake lock y timers reales.', cats: ['fe'] },
+      { text: 'Reservas de sesiones o clases con cupo (opcional)', detail: 'Agenda con horarios disponibles; solo si hay demanda de coaches/gimnasios con sesiones presenciales.', cats: ['fe','be','db'] },
+      { text: 'Reportes: ingresos, retención y adherencia', detail: 'Alumnos activos, ingresos, quién no entrena hace X días. Extiende las estadísticas avanzadas del backlog.', cats: ['fe','be'] },
+      { text: 'Onboarding abierto con prueba gratis', detail: 'El alta de coach ya es abierta (sin código): falta guiarla en 3 pasos (registrarse, personalizar, compartir) con 1 mes gratis cuando exista cobro.', cats: ['fe','be'] },
+      { text: 'Asistente de IA para interesados (más adelante)', detail: 'Responde dudas de precios y horarios y pasa al coach solo los leads listos. Depende del CRM y de integraciones de mensajería.', cats: ['be'] },
+    ]
+  },
   // ─── Backlog original — sigue vigente, pero después de cerrar el loop ───
 
   {
@@ -190,8 +273,8 @@ const DAYS = [
     tag: 'auth',
     tasks: [
       { text: 'Reemplazar auth.service.js con JWT real (jsonwebtoken + secret key)', detail: 'Actualmente es base64 sin firma — cualquiera puede forgearlo. Usar HS256 con JWT_SECRET en .env. Implementado: HS256 vía jsonwebtoken con JWT_SECRET obligatorio (el backend no arranca sin él) y vencimiento JWT_EXPIRES_IN; los tokens falsificados se rechazan con 401.', cats: ['be'], done: true },
-      { text: 'Registro de nuevos usuarios (POST /api/auth/register)', detail: 'POST /api/auth/register crea atletas: libre (sin coach) o invitado (con token). El rol nunca se acepta desde el body. Coaches por /coach-signup (enlazado en la pestaña Entrenador, con TRAINER_SIGNUP_CODE). Formulario en /athlete-signup enlazado desde el login; validación con Zod. El catálogo de coaches, la facturación y la invitación por email siguen en los grupos Registro y Día 2.', cats: ['be','fe','db'], done: true },
-      { text: 'Rate limiting en rutas de auth', detail: 'express-rate-limit en POST /login y /register — máximo 10 req/min por IP. Implementado: POST /login limitado a 10 req/min por IP con el limitador propio (middlewares/rateLimit.middleware.js, sin express-rate-limit); /register-athlete y /invite/:token quedan en 30 req/15 min por IP.', cats: ['be'], done: true },
+      { text: 'Registro de nuevos usuarios (POST /api/auth/register)', detail: 'POST /api/auth/register crea atletas: libre (sin coach) o invitado (con token). El rol nunca se acepta desde el body. Coaches por /coach-signup (enlazado en la pestaña Entrenador). Formulario en /athlete-signup enlazado desde el login; validación con Zod. El catálogo de coaches, la facturación y la invitación por email siguen en los grupos Registro y Día 2.', cats: ['be','fe','db'], done: true },
+      { text: 'Rate limiting en rutas de auth', detail: 'express-rate-limit en POST /login y /register — máximo 10 req/min por IP. Implementado: POST /login limitado a 10 req/min por IP con el limitador propio (middlewares/rateLimit.middleware.js, sin express-rate-limit).', cats: ['be'], done: true },
       { text: 'Validación de inputs con Zod en el backend', detail: 'Alcance acotado a lo que aporta: guardado de sesión (POST /api/session-logs), Registro (POST /api/sessions) y filtro days de /api/stats. Junto con esto, el manejador de errores deja de enviar el mensaje interno al navegador. El resto queda pendiente en la tarea siguiente. Implementado.', cats: ['be'], done: true },
       { text: 'Zod en los controllers restantes (pendiente, sin urgencia)', detail: 'Rutinas, planificaciones, ejercicios y video: migrar cuando se vuelvan a tocar (los schemas de JSONB deben conservar campos desconocidos). Invitaciones y chat ya tienen validaciones manuales que funcionan. La revisión del coach (PATCH /api/session-logs/review) también valida a mano.', cats: ['be'] },
     ]
@@ -202,12 +285,11 @@ const DAYS = [
     tag: 'feature',
     tasks: [
       { text: 'Registro de atleta libre desde el login (POST /api/auth/register)', detail: 'Sin invitación: cuenta libre sin coach. Acceso a rutinas propias; sin plan, sesiones, registro ni progreso (middleware requireCoach, 403). Usa registerSchema (ya hecho). Ocultar secciones en la navegación + aviso. Se quitaron las cuentas demo y el botón de Google del login. Implementado: /athlete-signup, middleware requireCoach (planes, sesiones, Registro y stats), hasCoach en /api/auth/me, menú completo, con página vacía y aviso en las secciones que requieren coach, y botón Nueva Rutina para el atleta libre.', cats: ['be','fe'], done: true },
-      { text: 'Registro de coach oculto con TRAINER_SIGNUP_CODE', detail: 'Página /coach-signup enlazada desde la pestaña Entrenador del login; el código viene del .env (comparación en tiempo constante + rate limit). El admin entrega el código. POST /api/auth/register sigue siendo solo atleta. Evaluar vista de admin (rol admin, códigos de un solo uso, ver coaches/facturación) después de facturación. Implementado: /coach-signup y POST /api/auth/register-coach (deshabilitado si la variable está vacía; hay que configurarla en Render). La vista de admin queda para después.', cats: ['be','fe'], done: true },
+      { text: 'Registro de coach abierto (antes con TRAINER_SIGNUP_CODE)', detail: 'Página /coach-signup enlazada desde la pestaña Entrenador del login; sin código, sólo rate limit. POST /api/auth/register sigue siendo solo atleta. Evaluar vista de admin (rol admin, códigos de un solo uso, ver coaches/facturación) después de facturación. Implementado: /coach-signup y POST /api/auth/register-coach. La vista de admin queda para después.', cats: ['be','fe'], done: true },
       { text: 'Relación atleta ↔ coaches muchos-a-muchos', detail: 'Hoy users.trainer_id es un único coach. Un atleta puede tener varios profesionales (coach + nutricionista, propuestas distintas): tabla de vínculos (athlete_id, professional_id, tipo, estado) y migrar el alcance de todas las consultas del trainer (planes, logs, rutinas, sesiones, stats, chat, notificaciones). Definir si el nutricionista es un rol nuevo. Implementado en feat_day1 y probado en la base local (dev:test); falta aplicar la migración 2026-12-10 en Supabase antes de desplegar: tabla athlete_professionals (migración 2026-12-10), cada coach ve y edita solo sus planes, chat con una conversación por profesional, notificación al coach dueño del plan, el atleta existente acepta invitaciones (POST /api/auth/invite/:token/accept) y los planes muestran el coach. users.trainer_id queda sin uso hasta borrarlo en otra migración.', cats: ['db','be','fe'], done: true },
       { text: 'Catálogo de coaches (página con acceso desde el sidebar)', detail: 'Solo coaches (no ejercicios). Tabla coach_profiles (bio, especialidad, precio, listed, accepting). GET /api/coaches. El atleta elige un coach y envía una solicitud; el coach la acepta o rechaza (el atleta puede pedir a varios). Al aceptar se crea el vínculo y la suscripción.', cats: ['db','be','fe'] },
       { text: 'Tablas y páginas de facturación (billing)', detail: 'Tablas subscriptions (athlete_id, coach_id, monthly_price, status, current_period_end) y billing_charges (monto del atleta, porcentaje, fee fijo, payout al coach, status, provider_ref vacío). Página de facturación para coach (ingresos y comisiones por atleta) y para atleta (su plan y cargos). Sin pasarela de pago por ahora: activación manual.', cats: ['db','be','fe'] },
       { text: 'Definir el modelo de cobro del plan mensual (más adelante)', detail: 'Pendiente de definir: el plan mensual del coach es un porcentaje del pago mensual del atleta + un fee fijo por mes. Falta decidir el porcentaje, el fee, si el precio al atleta lo fija el coach o es fijo, y el proveedor de pagos. No trabajar hasta decidirlo.', cats: ['be','db'] },
-      { text: '[Bug] Aceptar invitación con un atleta que ya tiene cuenta', detail: 'No funciona en las pruebas locales (feat_day1). Esperado: un atleta logueado ve "Aceptar invitación" y se suma al coach; "Ya tengo cuenta" hace login y vuelve a la invitación. Falta investigar la causa.', cats: ['fe','be'] },
     ]
   },
   {
@@ -219,10 +301,10 @@ const DAYS = [
       { text: 'Endpoint PATCH /api/users/me para actualizar perfil', detail: 'Incluir validación de email único al cambiar', cats: ['be','db'] },
       { text: 'Cambio de contraseña (con verificación de la actual)', detail: 'Modal con campos: contraseña actual, nueva, confirmación', cats: ['be','fe'] },
       { text: 'Sección de cuenta en el header/sidebar', detail: 'Mostrar avatar + nombre + enlace a perfil', cats: ['fe'] },
-      { text: 'Invitación al alumno por email (flujo único)', detail: 'Reemplaza las pestañas "Ya tiene perfil" e "Invitar por link" de "+ Agregar Alumno" por un solo campo de email. El coach ingresa el email → se crea una invitación pendiente (athlete_professionals.status = pending) y el alumno recibe un email con un link a la app. Si ya tiene cuenta: inicia sesión, el coach queda vinculado (active) y el coach ve la invitación como aceptada. Si no tiene cuenta: el link lleva al registro y se crea la cuenta ya vinculada. El coach ve el estado (Pendiente / Aceptada / Expirada), puede revocarla; vence a los 7 días. Notificación in-app al coach al aceptar.', cats: ['be','fe','db'] },
-      { text: 'Servicio de envío de email', detail: 'Hoy el backend no envía emails. Pendiente de decidir: proveedor (recomendado: Resend, remitente en dominio propio; alternativas SendGrid / Gmail SMTP). Variables de entorno en .env y Render, plantilla en español, manejo de errores sin romper el guardado. Propuesto: en dev:test (base local) no se envía nada y el link de invitación se imprime en el log del backend. A confirmar.', cats: ['be'] },
-      { text: 'Copiar link de invitación a mano (WhatsApp)', detail: 'Decidir si se mantiene el botón "Copiar link" además del email, para enviarlo por WhatsApp u otro medio. A confirmar.', cats: ['fe'] },
+      { text: 'Invitación al alumno (un solo campo: email o usuario)', detail: 'Reemplaza las pestañas "Ya tiene perfil" e "Invitar por link" de "+ Agregar Alumno" por un solo campo de email o usuario. Se crea una invitación pendiente y el atleta siempre la acepta: dentro de la app, al iniciar sesión o después de crear la cuenta con el email invitado. El coach ve el estado (Pendiente / Rechazada / Expirada; el aceptado pasa a la lista de alumnos), puede revocarla y vence a los 7 días. Notificación in-app al coach al aceptar. El envío por email queda en "Email (con dominio propio)".', cats: ['be','fe','db'] },
+      { text: '[Descartado] Copiar link de invitación a mano (WhatsApp)', detail: 'El link debe ser privado del atleta: las invitaciones se responden dentro de la app.', cats: ['fe'] },
       { text: '[Descartado] Acción "Ya tiene perfil" (POST /api/athletes/link)', detail: 'Vincula a un atleta existente sin su consentimiento: se elimina en favor del flujo por invitación, donde el atleta siempre acepta. Al implementar el flujo nuevo: quitar la pestaña "Ya tiene perfil" de AddAthleteModal, el endpoint POST /api/athletes/link, UserModel.linkAthleteByEmail y su ruta/servicio en el frontend; actualizar README y CLAUDE.md.', cats: ['be','fe'] },
+      { text: 'Nombres de usuario', detail: 'Columna users.username única: se pide en el registro, se edita en Mi Perfil y las cuentas existentes reciben uno inicial. Permite invitar por usuario.', cats: ['db','be','fe'] },
     ]
   },
   {
@@ -402,6 +484,16 @@ const DAYS = [
       { text: 'Recargar antes de completar la primera serie vuelve a "Empezar sesión"', detail: 'No se guarda nada hasta marcar una serie (o escribir algo), así que al recargar se pierde que la sesión empezó y el tiempo corrido. Fix propuesto: guardar el log al tocar "Empezar sesión", marcado como iniciado. Efecto: el día cuenta como en curso y el coach no puede editarlo aunque no haya series hechas; descartar la sesión lo libera.', cats: ['fe'] },
     ]
   },
+  {
+    day: 'Email',
+    title: 'Envío de emails (con dominio propio)',
+    tag: 'infra',
+    tasks: [
+      { text: 'Servicio de envío de email', detail: 'Hoy el backend no envía emails. Esperar a tener un dominio propio. Recomendado: Resend (API web; Render free bloquea SMTP). Variables de entorno en .env y Render, plantilla en español, manejo de errores sin romper el guardado. En dev:test no se envía nada y el link se imprime en el log del backend.', cats: ['be'] },
+      { text: 'Verificar el email al registrarse', detail: 'Confirmar que la cuenta es dueña del email (link o código). Hoy una invitación pendiente se asocia a la cuenta nueva por email sin verificar.', cats: ['be','fe','db'] },
+      { text: 'Enviar la invitación por email', detail: 'Además de la notificación in-app, el alumno recibe un email con un link privado para iniciar sesión o crear su cuenta.', cats: ['be'] },
+    ]
+  },
 ];
 
 const KEY = 'fitcore_todo_v1';
@@ -420,9 +512,17 @@ if (state.__v !== 2) {
 
 function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
 
-function taskId(dayIdx, taskIdx) { return `${dayIdx}-${taskIdx}`; }
+// Tasks added from the UI live in state.__added[dayIdx] (appended after the static ones, so the
+// "day-task" check keys stay valid); deleted ones (static or added) are only flagged in state.__deleted.
+state.__added = state.__added || {};
+state.__deleted = state.__deleted || {};
+DAYS.forEach((d, di) => (state.__added[di] || []).forEach(t => d.tasks.push(t)));
 
+function taskId(dayIdx, taskIdx) { return `${dayIdx}-${taskIdx}`; }
+function isDeleted(di, ti) { return !!state.__deleted[taskId(di, ti)]; }
 function isDone(dayIdx, taskIdx) { return !!(DAYS[dayIdx].tasks[taskIdx].done || state[taskId(dayIdx, taskIdx)]); }
+function liveTasks(di) { return DAYS[di].tasks.map((_, ti) => ti).filter(ti => !isDeleted(di, ti)); }
+function isComplete(di) { const l = liveTasks(di); return l.length > 0 && l.every(ti => isDone(di, ti)); }
 
 function toggle(dayIdx, taskIdx) {
   const id = taskId(dayIdx, taskIdx);
@@ -431,34 +531,54 @@ function toggle(dayIdx, taskIdx) {
   render();
 }
 
+function addTask(di, text) {
+  text = text.trim();
+  if (!text) return;
+  const task = { text, detail: '', cats: [] };
+  DAYS[di].tasks.push(task);
+  (state.__added[di] = state.__added[di] || []).push(task);
+  save();
+}
+
+function deleteTask(di, ti) {
+  if (!confirm(`¿Eliminar "${DAYS[di].tasks[ti].text}"?`)) return;
+  state.__deleted[taskId(di, ti)] = true;
+  save();
+  render();
+}
+
 function updateProgress() {
   let total = 0, done = 0;
-  DAYS.forEach((d, di) => d.tasks.forEach((_, ti) => { total++; if (isDone(di, ti)) done++; }));
+  DAYS.forEach((d, di) => liveTasks(di).forEach(ti => { total++; if (isDone(di, ti)) done++; }));
   document.getElementById('progress-text').textContent = `${done} / ${total}`;
   document.getElementById('progress-fill').style.width = `${total ? (done/total*100) : 0}%`;
 }
 
 let activeFilter = 'all';
+// Sections the user opened/closed by hand (di -> bool); otherwise completed ones start collapsed.
+const manualOpen = {};
+let adding = null;
 
 function render() {
   updateProgress();
   const container = document.getElementById('days-container');
   container.innerHTML = '';
 
-  DAYS.forEach((day, di) => {
-    const allDone = day.tasks.every((_, ti) => isDone(di, ti));
-    const doneCnt = day.tasks.filter((_, ti) => isDone(di, ti)).length;
+  // Completed sections sink to the bottom (stable: original order kept inside each group).
+  const order = DAYS.map((_, di) => di).sort((a, b) => isComplete(a) - isComplete(b) || a - b);
 
-    // Filter
-    let visibleTasks = day.tasks;
-    if (activeFilter === 'pendiente') visibleTasks = day.tasks.filter((_, ti) => !isDone(di, ti));
-    else if (activeFilter === 'done') visibleTasks = day.tasks.filter((_, ti) => isDone(di, ti));
-    else if (['feature','ux','auth','infra','perf'].includes(activeFilter)) {
-      if (day.tag !== activeFilter) return;
-    }
+  order.forEach(di => {
+    const day = DAYS[di];
+    const complete = isComplete(di);
+    const live = liveTasks(di);
+    const doneCnt = live.filter(ti => isDone(di, ti)).length;
 
+    if (['feature','ux','auth','infra','perf'].includes(activeFilter) && day.tag !== activeFilter) return;
+    const visible = live.filter(ti => activeFilter === 'pendiente' ? !isDone(di, ti) : activeFilter === 'done' ? isDone(di, ti) : true);
+
+    const open = adding === di || (di in manualOpen ? manualOpen[di] : !complete);
     const block = document.createElement('div');
-    block.className = 'day-block open';
+    block.className = 'day-block' + (open ? ' open' : '') + (complete ? ' complete' : '');
 
     const tagLabel = { feature: 'Feature', ux: 'UX', auth: 'Auth & Seguridad', infra: 'Infra', perf: 'Performance' }[day.tag] || day.tag;
 
@@ -467,25 +587,44 @@ function render() {
         <span class="day-number">${day.day}</span>
         <span class="day-title">${day.title}</span>
         <span class="day-tag tag-${day.tag}">${tagLabel}</span>
-        <span class="day-done-count">${doneCnt}/${day.tasks.length}</span>
+        <span class="day-done-count">${doneCnt}/${live.length}</span>
+        <button class="hdr-btn" title="Agregar tarea">+</button>
         <span class="chevron">▶</span>
       </div>
       <div class="day-body"></div>
     `;
 
     block.querySelector('.day-header').addEventListener('click', () => {
+      manualOpen[di] = !block.classList.contains('open');
       block.classList.toggle('open');
+    });
+    block.querySelector('.hdr-btn').addEventListener('click', e => {
+      e.stopPropagation();
+      adding = di;
+      manualOpen[di] = true;
+      render();
     });
 
     const body = block.querySelector('.day-body');
 
-    if (visibleTasks.length === 0) {
-      body.innerHTML = '<div class="empty-day">Sin tareas en este filtro.</div>';
-    } else {
-      day.tasks.forEach((task, ti) => {
-        if (activeFilter === 'pendiente' && isDone(di, ti)) return;
-        if (activeFilter === 'done' && !isDone(di, ti)) return;
+    if (adding === di) {
+      const row = document.createElement('div');
+      row.className = 'add-row';
+      row.innerHTML = '<input placeholder="Nueva tarea…"><small>Enter agrega · Esc cancela</small>';
+      const input = row.querySelector('input');
+      input.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { addTask(di, input.value); adding = null; render(); }
+        else if (e.key === 'Escape') { adding = null; render(); }
+      });
+      body.appendChild(row);
+      setTimeout(() => input.focus(), 0);
+    }
 
+    if (visible.length === 0) {
+      if (adding !== di) body.innerHTML = '<div class="empty-day">Sin tareas en este filtro.</div>';
+    } else {
+      visible.forEach(ti => {
+        const task = day.tasks[ti];
         const catHtml = (task.cats || []).map(c => {
           const labels = { be: 'Backend', fe: 'Frontend', db: 'DB' };
           return `<span class="cat cat-${c}">${labels[c]}</span>`;
@@ -499,8 +638,10 @@ function render() {
             <div class="task-text">${task.text}${catHtml}</div>
             ${task.detail ? `<div class="task-detail">${task.detail}</div>` : ''}
           </div>
+          <button class="task-del" title="Eliminar tarea">−</button>
         `;
         row.addEventListener('click', () => toggle(di, ti));
+        row.querySelector('.task-del').addEventListener('click', e => { e.stopPropagation(); deleteTask(di, ti); });
         body.appendChild(row);
       });
     }

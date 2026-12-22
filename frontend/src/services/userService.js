@@ -1,22 +1,23 @@
 // User service. Thin wrapper around /api/users/* and /api/athletes (the
-// trainer's own athletes, linking by email and invitation links). Profile
+// trainer's own athletes and invitations, plus the athlete's answers). Profile
 // edits go through updateMe — the backend returns a fresh JWT so the caller
 // must persist both the new user blob and the new token (see authService).
 import { apiFetch } from '../api/httpClient.js';
-import { ATHLETES, USERS_ME } from '../api/endpoints.js';
+import { ATHLETES, INVITATIONS, USERS_ME } from '../api/endpoints.js';
 
 export const userService = {
     listAthletes: () => apiFetch(ATHLETES),
 
-    // Link an existing athlete that has no trainer yet.
-    linkAthlete: (email) =>
-        apiFetch(`${ATHLETES}/link`, { method: 'POST', body: JSON.stringify({ email }) }),
-
-    // Invitation links for athletes without a profile.
-    createInvite: (payload) =>
-        apiFetch(`${ATHLETES}/invites`, { method: 'POST', body: JSON.stringify(payload) }),
+    // Coach: invite by email or username -> { link }.
+    createInvite: (identifier) =>
+        apiFetch(`${ATHLETES}/invites`, { method: 'POST', body: JSON.stringify({ identifier }) }),
     listInvites: () => apiFetch(`${ATHLETES}/invites`),
     revokeInvite: (id) => apiFetch(`${ATHLETES}/invites/${id}`, { method: 'DELETE' }),
+
+    // Athlete: pending coach invitations and the answer to one.
+    listInvitations: () => apiFetch(INVITATIONS),
+    answerInvitation: (id, accept) =>
+        apiFetch(`${INVITATIONS}/${id}/${accept ? 'accept' : 'reject'}`, { method: 'POST' }),
 
     // PATCH the current user's profile. Returns { user, token }. The token is
     // re-issued because the JWT payload embeds name/email/avatar — without

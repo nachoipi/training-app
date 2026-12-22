@@ -1,15 +1,16 @@
-// Public signup without an invitation. Two routes share this page:
+// Public signup. Two routes share this page:
 //   /athlete-signup  free athlete (Login, athlete tab): no coach until one invites them
-//   /coach-signup    coach (Login, trainer tab): needs the code the admin sends
-// Invited athletes use InviteSignup (/invite/:token). Reuses the Login page styles.
+//   /coach-signup    coach (Login, trainer tab)
+// Reuses the Login page styles.
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { register, registerCoach, isAuthenticated } from '../services/authService.js';
+import { USERNAME_RE, USERNAME_HELP } from '../utils/constants.js';
 import '../styles/login.css';
 
 export default function Signup({ coach = false }) {
     const navigate = useNavigate();
-    const [form, setForm] = useState({ name: '', email: '', password: '', code: '' });
+    const [form, setForm] = useState({ name: '', email: '', username: '', password: '' });
     const [showPass, setShowPass] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
@@ -27,13 +28,14 @@ export default function Signup({ coach = false }) {
         const email = form.email.trim();
         if (!name) return setError('Ingresá tu nombre.');
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setError('Ingresá un email válido.');
+        const username = form.username.trim().toLowerCase();
+        if (!USERNAME_RE.test(username)) return setError(USERNAME_HELP);
         if (form.password.length < 8) return setError('La contraseña debe tener al menos 8 caracteres.');
-        if (coach && !form.code.trim()) return setError('Ingresá el código de registro.');
         setLoading(true);
         try {
-            const data = { name, email, password: form.password };
-            await (coach ? registerCoach({ ...data, code: form.code.trim() }) : register(data));
-            navigate('/dashboard', { replace: true });
+            const data = { name, email, username, password: form.password };
+            await (coach ? registerCoach(data) : register(data));
+            navigate(coach ? '/dashboard' : '/invitations', { replace: true });
         } catch (err) {
             setError(err.message || 'No pudimos crear tu cuenta.');
         } finally {
@@ -81,8 +83,8 @@ export default function Signup({ coach = false }) {
                     <form onSubmit={handleSubmit} noValidate>
                         {field('name', 'Nombre', { autoComplete: 'name' })}
                         {field('email', 'Email', { type: 'email', autoComplete: 'email' })}
+                        {field('username', 'Usuario', { autoComplete: 'username', autoCapitalize: 'none', maxLength: 30 })}
                         {field('password', 'Contraseña (mín. 8 caracteres)', { type: showPass ? 'text' : 'password', autoComplete: 'new-password' })}
-                        {coach && field('code', 'Código de registro', { autoComplete: 'off' })}
                         <button type="submit" className="btn-login" disabled={loading}>
                             {loading ? <span className="spinner"/> : 'Crear mi cuenta'}
                         </button>

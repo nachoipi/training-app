@@ -37,6 +37,10 @@ export const NotificationModel = {
         return rows[0].n;
     },
 
+    // Drops an entry that no longer applies (e.g. an answered or revoked invite).
+    removeByKey: (userId, dedupeKey) =>
+        query(`DELETE FROM notifications WHERE user_id = $1 AND dedupe_key = $2`, [userId, dedupeKey]),
+
     remove: async (id, userId) => {
         const rows = await query(`DELETE FROM notifications WHERE id = $1 AND user_id = $2 RETURNING id`, [id, userId]);
         return rows.length > 0;

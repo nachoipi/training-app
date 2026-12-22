@@ -65,12 +65,14 @@ export function Main({
     onReviewSessionLog,
     className,
     freeAthlete = false,
+    inboxCount = 0, // unread notifications; a change refreshes invitation lists
+    onInboxChange, // refetch the bell count now instead of at the next poll
 }) {
     // Coach-only tabs stay in the menu for a free athlete but render empty.
     if (freeAthlete && LOCKED_SECTIONS[activeSection]) {
         return (
             <main className={`main-content ${className || ''}`}>
-                <LockedSection section={activeSection} />
+                <LockedSection section={activeSection} inboxCount={inboxCount} onInboxChange={onInboxChange} />
             </main>
         );
     }
@@ -113,6 +115,8 @@ export function Main({
             )}
             {activeSection === 'my-dashboard' && (
                 <AthleteDashboard
+                    inboxCount={inboxCount}
+                    onInboxChange={onInboxChange}
                     user={user}
                     planifications={planifications}
                     sessionLogs={sessionLogs}
@@ -180,7 +184,7 @@ export function Main({
                 );
             })()}
             {activeSection === 'athletes' && (
-                <AthletesSection onShowToast={onShowToast} onOpenAthleteProfile={onOpenAthleteProfile} />
+                <AthletesSection inboxCount={inboxCount} onShowToast={onShowToast} onOpenAthleteProfile={onOpenAthleteProfile} />
             )}
             {activeSection === 'athlete-profile' && selectedAthlete && (
                 <AthleteProfile
