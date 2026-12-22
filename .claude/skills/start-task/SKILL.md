@@ -37,10 +37,28 @@ Confirm the branch was created:
 git branch --show-current
 ```
 
-## Step 3 — Confirm with the user
+## Step 3 — Create the manual-testing checklist
+
+Overwrite `CHECKLIST.html` (project root, same level as `TODO.html`) with a fresh checklist for this branch.
+One file, reused by every branch: it is reset to blank when the branch ends (see `finish-task`).
+
+Requirements:
+- `<title>` and `<h1>` = `Checklist - <branch-name>` (e.g. `Checklist - feat/account-and-invite-fix`).
+- Single self-contained HTML file (inline CSS/JS, no dependencies), readable on a phone.
+- Sections: **Cambios realizados** (what the branch changes, one line each; empty at start),
+  **Pasos de prueba** (step-by-step manual tests, each `<input type="checkbox">` + the exact
+  steps, account to use and expected result), **Regresión** (smoke checks of unrelated areas).
+- Checkbox state persists in `localStorage` under a key containing the branch name, plus a
+  "Reiniciar marcas" button that unticks everything.
+- Every test step has a "+" button that opens a feedback note (saved in `localStorage`), plus a
+  "Copiar feedback" button that copies all notes as text for the user to paste into the chat.
+- At this point it only has the title and empty sections; `plan` and `testing` fill it in.
+
+## Step 4 — Confirm with the user
 
 Tell the user:
 - Which branch was created
+- That `CHECKLIST.html` was created for it
 - What the next recommended phase is (`investigate`)
 
 ---
@@ -49,12 +67,12 @@ Tell the user:
 
 The full task workflow is:
 
-1. **start-task** — sync main, create branch (this skill)
+1. **start-task** — sync main, create branch + `CHECKLIST.html` (this skill)
 2. **investigate** — understand the code before changing it
 3. **plan** — propose concrete code changes and get user approval
-4. **testing** — verify the change works
+4. **testing** — verify the change works; keep `CHECKLIST.html` up to date
 5. **commit** — update README.md if needed, stage, and commit
-6. **finish-task** — merge or open a PR, then optionally delete the branch
+6. **finish-task** — ask to reset `CHECKLIST.html`, then merge or open a PR, then optionally delete the branch
 
 ---
 

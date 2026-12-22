@@ -50,6 +50,13 @@ change set, not an afterthought.
 
 This rule **overrides** the default "no comments" preference for this project.
 
+## Step 3b — Draft the manual test steps
+
+Add a short **"Pasos de prueba"** list to the plan: for each change, the step-by-step manual test
+(account to use, exact steps, expected result) plus edge cases and anything that needs a DB
+migration or seed reset first. Once the plan is approved, write them into `CHECKLIST.html`
+(sections *Cambios realizados* / *Pasos de prueba*) so tests are designed together with the change.
+
 ## Step 4 — Present and decide
 
 Show the plan to the user and ask explicitly:

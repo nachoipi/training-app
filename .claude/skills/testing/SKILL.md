@@ -59,7 +59,20 @@ Claude will report: ✅ passed / ❌ failed for each check.
 
 ## Part 2 — Manual checklist (for you)
 
-Work through these in the browser with the test accounts:
+### Update `CHECKLIST.html` first
+
+Before handing over, bring `CHECKLIST.html` (created by `start-task`) up to date with the branch:
+- **Cambios realizados**: list every change made in the branch (from `git diff main...HEAD` and the plan).
+- **Pasos de prueba**: add/adjust step-by-step tests for each change — account, exact steps, expected result.
+  Keep steps already ticked-off-worthy; mark nothing as done yourself. Add new steps whenever later
+  commits/fixes on the branch change behaviour, and remove steps that no longer apply.
+- Keep the title `Checklist - <branch-name>`.
+Tell the user the checklist is ready and which steps are new since last time.
+
+When the user pastes feedback copied from the checklist ("Copiar feedback"), treat each line as a
+change request for that step: fix it, then update the checklist steps affected.
+
+Then work through it (plus the generic points below) in the browser with the test accounts:
 
 ### Auth & roles
 - [ ] Login works with `test_trainer@fitcore.com` (trainer view loads correctly)
