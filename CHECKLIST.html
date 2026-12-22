@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Checklist - feat/account-and-invite-fix</title>
+<title>Checklist</title>
 <style>
   :root{--bg:#0f1115;--card:#181b22;--line:#2a2f3a;--tx:#e8eaf0;--mut:#9aa3b2;--ac:#4ade80}
   @media (prefers-color-scheme:light){:root{--bg:#f5f6f8;--card:#fff;--line:#dde1e8;--tx:#1b1f27;--mut:#5b6573;--ac:#16a34a}}
@@ -31,81 +31,23 @@
 </style>
 </head>
 <body>
-<h1>Checklist - feat/account-and-invite-fix</h1>
-<div class="sub">Pruebas manuales de la rama · cuentas de prueba (clave <code>123456</code>): <code>test_trainer@fitcore.com</code>, <code>test_athlete@fitcore.com</code>, <code>test_trainer2@</code>, <code>test_athlete2@</code>, <code>test_free@</code> (sólo DB local: <code>npm run db:test:reset</code> + <code>npm run dev:test</code>).</div>
+<h1>Checklist</h1>
+<div class="sub">Pruebas manuales · cuentas de prueba (clave <code>123456</code>): <code>test_trainer@fitcore.com</code>, <code>test_athlete@fitcore.com</code>, <code>test_trainer2@</code>, <code>test_athlete2@</code>, <code>test_free@</code> (sólo DB local: <code>npm run db:test:reset</code> + <code>npm run dev:test</code>).</div>
 <div class="bar"><i id="bar"></i></div>
 <div class="sub"><span id="count"></span></div>
 <div class="tools"><button id="copy">Copiar feedback (para pegar en el chat)</button><button id="reset">Reiniciar marcas y notas</button></div>
 <div class="sub">Usa el <b>+</b> de cada paso para anotar qué falló o qué cambiar. Las notas se guardan en este navegador.</div>
 
 <h2>Cambios realizados</h2>
-<div class="card"><ul class="ch">
-  <li><b>Usernames</b>: <code>users.username</code> único (minúsculas, <code>[a-z0-9._-]{3,30}</code>), obligatorio al registrarse, editable en Mi Perfil; el login acepta email o username.</li>
-  <li><b>Invitaciones por email o username</b> (<code>POST /api/athletes/invites</code>): sin link; se responden dentro de la app. Sin enumeración de emails, 404 si el username no existe, 409 si ya está vinculado o ya hay una pendiente.</li>
-  <li><b>Estados de invitación</b>: pendiente / rechazada / vencida (7 días) listadas al coach (una pendiente muestra "Invitación pendiente", o "Registro pendiente" si el email no tiene cuenta); <code>DELETE /api/athletes/invites/:id</code> para cancelar.</li>
-  <li><b>Atleta responde en la app</b>: <code>InvitationCard</code> en Inicio (y en <code>LockedSection</code>) y pantalla completa <code>/invitations</code> tras login/registro (Aceptar / Rechazar / Decidir más tarde).</li>
-  <li><b>Notificaciones</b> <code>coach_invite</code>, <code>invite_accepted</code>, <code>invite_rejected</code>; una cuenta nueva recibe las invitaciones pendientes enviadas a su email.</li>
-  <li><b>Links de invitación</b>: eliminados (página <code>/invite/:token</code>, sus rutas y <code>register-athlete</code>).</li>
-  <li><b>Registro de coach</b> abierto, sin código.</li>
-  <li><b>Modal Agregar Alumno</b> simplificado a un campo (email o username); <code>AthletesSection</code> lista invitaciones sin responder.</li>
-  <li><b>Migración</b> <code>2026-12-19_usernames_invites.sql</code> (aplicar en la DB real ANTES de desplegar el backend) + seeds actualizados.</li>
-</ul></div>
+<div class="card"><ul class="ch"></ul></div>
 
 <h2>Pasos de prueba</h2>
 <div id="tests"></div>
 
 <script>
-const KEY='checklist:feat/account-and-invite-fix';
+const KEY='checklist:blank';
 const SECTIONS=[
- {t:'0 · Preparación',setup:true,items:[
-  ['Aplicar migración y levantar entorno','<code>npm run db:test:reset</code> y luego <code>npm run dev:test</code> en backend/ + <code>npm run dev</code> en frontend/. No usar <code>npm run dev</code> en backend/: apunta a Supabase, sin migrar.','Banner rojo de DB de prueba visible; el login funciona.'],
-  ['Backend arranca sin errores','Mirar la consola del backend al iniciar.','Sin stack traces; log "DB: localhost/fitcore_test".']]},
- {t:'1 · Usernames y login',items:[
-  ['Registro de atleta con username','<code>/athlete-signup</code>: nombre, email nuevo, username <code>nuevo_atleta</code>, clave.','Cuenta creada y sesión iniciada; el username aparece en Mi Perfil.'],
-  ['Username inválido','Probar <code>ab</code>, <code>Con Espacio</code>, 31 caracteres.','Mensaje de error en español; no se crea la cuenta.'],
-  ['Username duplicado / mayúsculas','Registrar otro con el mismo username (también <code>NUEVO_ATLETA</code>).','Rechazado como ya existente (se guarda en minúsculas).'],
-  ['Login con email y con username','Cerrar sesión; entrar con el email y luego con el username (mayúsculas mezcladas).','Ambos entran; clave errónea → error genérico.'],
-  ['Editar username en Mi Perfil','Cambiarlo a uno libre, guardar, recargar. Intentar uno ya usado.','Se guarda; el usado da error y no cambia nada.'],
-  ['Registro de coach','Cerrar sesión; <code>/coach-signup</code> con nombre, email, usuario y clave (8+).','No pide código; cuenta de coach creada y sesión iniciada.']]},
- {t:'2 · Coach invita (coach: test_trainer@)',items:[
-  ['Invitar por username existente','Alumnos → "+ Agregar Alumno" → username de un atleta libre (<code>test_free@</code>).','Mensaje de éxito; aparece como invitación sin responder; ningún link visible.'],
-  ['Invitar por email existente y por email desconocido','Una vez con un email registrado y otra con <code>nadie@ejemplo.com</code>.','El registrado muestra "Invitación pendiente"; el desconocido, "Registro pendiente". Cuando se registra pasa a "Invitación pendiente".'],
-  ['Username inexistente','Invitar a <code>no_existe_123</code>.','Error 404 con mensaje claro.'],
-  ['Atleta ya vinculado','Invitar a <code>test_athlete@</code> (ya es tuyo).','Error 409 "Ya es tu alumno."'],
-  ['Segunda invitación mientras hay una pendiente','Repetir la invitación del primer punto.','Error 409 "Ya tiene una invitación pendiente."; no se duplica.'],
-  ['Cancelar invitación','Quitar una invitación pendiente de la lista.','Desaparece de la lista; el atleta ya no la ve.'],
-  ['Coach no puede ver invitaciones ajenas','Entrar como <code>test_trainer2@</code> y revisar su lista.','Sólo ve las suyas.']]},
- {t:'3 · Atleta responde (atleta: test_free@)',items:[
-  ['Notificación y tarjeta en Inicio','Entrar como atleta invitado y pulsar "Decidir más tarde".','Campana con <code>coach_invite</code>; tarjeta de invitación en Inicio (y dentro de las secciones bloqueadas).'],
-  ['Pantalla /invitations tras login','Cerrar sesión y volver a entrar.','Invitación a pantalla completa con Aceptar / Rechazar / "Decidir más tarde".'],
-  ['Decidir más tarde','Pulsar "Decidir más tarde".','Va al dashboard; la invitación sigue pendiente en Inicio.'],
-  ['Rechazar','Rechazar una invitación.','Desaparece; el coach recibe <code>invite_rejected</code> y la ve como rechazada; puede re-invitar.'],
-  ['Aceptar','Re-invitar y aceptar.','Atleta ya no es "libre" (secciones desbloqueadas); coach recibe <code>invite_accepted</code> y lo ve en Alumnos.'],
-  null,
-  ['Invitación vencida','<code>psql -d fitcore_test -c "update athlete_invites set expires_at=now()-interval \'1 day\' where used_at is null"</code>','Aparece como vencida para el coach; el atleta no puede aceptarla; se puede re-invitar.']]},
- {t:'4 · Invitación a email sin cuenta',items:[
-  ['Registro posterior recibe la invitación','Coach invita a <code>futuro@ejemplo.com</code>; luego registrar esa cuenta (sin token).','Al entrar, aparece la invitación pendiente + notificación.'],
-  ['Registro con otro email no la recibe','Como coach invitar <code>uno@ejemplo.com</code>, cerrar sesión y registrar <code>otro@ejemplo.com</code> en <code>/athlete-signup</code>.','Sin invitaciones.']]},
- {t:'',items:[]},
- {t:'6 · Bordes y seguridad',items:[
-  ['Rate limit','Más de 20 invitaciones/min o 10 logins/min.','429 con mensaje en español.'],
-  ['Recargar en cada pantalla nueva','F5 en /invitations, Inicio, Alumnos, Mi Perfil.','Mantiene estado, sin pantallas en blanco.'],
-  ['Móvil (≤768px)','Repetir 2 y 3 en vista móvil.','Tarjeta, modal y /invitations se ven bien; BottomNav intacto.'],
-  ['Consola del navegador','DevTools durante todo el flujo.','Sin errores en rojo.'],
-  ['Errores del backend','Revisar la consola del backend.','Sin 500; los errores salen como mensaje genérico en español.']]},
- {t:'7 · Regresión',items:[
-  ['Plan y sesión de test_athlete@','Abrir Mi Plan y una sesión.','Funciona como antes.'],
-  ['Chat y notificaciones','Enviar un mensaje; abrir y descartar una notificación.','Funciona; el panel muestra las nuevas notificaciones de invitación bien redactadas.'],
-  ['Coach: Alumnos, planes, revisión','Abrir un alumno, un plan y revisar una sesión.','Sin cambios de comportamiento.'],
-  ['Atleta libre sin coach','Entrar como atleta sin coach.','Secciones de coach bloqueadas con el mensaje de invitación.']]},
- {t:'8 · Agregados',items:[
-  ['Dos invitaciones a la vez','<code>test_trainer</code> y <code>test_trainer2</code> invitan a <code>test_free</code>; entrar como <code>test_free</code>.','La pantalla completa muestra una y después la otra.'],
-  ['Segundo coach','<code>test_trainer2</code> invita a <code>test_athlete</code> (ya tiene coach) y el atleta acepta.','Queda con los dos; los planes anteriores siguen igual.'],
-  ['La campana se limpia','Aceptar una invitación, rechazar otra y revocar una tercera.','En los tres casos desaparecen la tarjeta y la notificación.'],
-  ['Atleta que estaba en otra pantalla','Con invitación pendiente: ir a Rutinas, cerrar sesión, entrar y pulsar "Decidir más tarde".','Cae en Inicio, con la tarjeta.'],
-  ['Sin invitaciones pendientes','Entrar como <code>test_athlete</code> y como <code>test_trainer</code>.','Van directo a la app, sin pantalla de invitación.'],
-  ['Registro nuevo ve la pantalla completa','Como coach invitar <code>nuevo@ejemplo.com</code>. <b>Cerrar sesión</b> (si no, /athlete-signup lleva al dashboard). Registrar ese mismo email en <code>/athlete-signup</code>, clave de 8+.','Tras "Crear mi cuenta" aparece la invitación a pantalla completa.']]},
- {t:'9 · PENDIENTE (sin implementar): perfil del alumno',items:[
+ {t:'PENDIENTE (sin implementar): perfil del alumno',items:[
   ['Abrir el perfil del alumno','Como coach, en la página de planificación del alumno, clic en el avatar y en el nombre.','Se abre una pantalla nueva con los datos del perfil; "Volver" regresa a la planificación.'],
   ['Botones del perfil','En esa pantalla, mirar abajo a la derecha.','Están "SUSPENDER PLAN" y "DAR DE BAJA".'],
   ['Suspender plan','Pulsar "SUSPENDER PLAN" y entrar como el atleta.','Ve la planificación, pero no puede entrenar las sesiones futuras.'],
