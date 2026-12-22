@@ -19,6 +19,8 @@ CREATE TABLE users (
     password_hash VARCHAR(255) NOT NULL,
     role          VARCHAR(16)  NOT NULL CHECK (role IN ('trainer', 'athlete')),
     name          VARCHAR(120) NOT NULL,
+    -- Unique handle (lowercase): login and invitations accept it.
+    username      VARCHAR(30)  NOT NULL UNIQUE CONSTRAINT chk_username_format CHECK (username ~ '^[a-z0-9._-]{3,30}$'),
     avatar        VARCHAR(8),
     -- DEPRECATED: replaced by athlete_professionals (migration
     -- 2026-12-10_athlete_professionals.sql). No longer read or written by the
@@ -47,8 +49,8 @@ CREATE TABLE athlete_professionals (
 
 CREATE INDEX idx_athlete_professionals_pro ON athlete_professionals (professional_id, status);
 
--- Single-use invitation links a trainer hands to a not-yet-registered athlete.
--- Only the sha256 of the random token is stored, never the token itself.
+-- Single-use coach invitations (new or existing athletes). Only the sha256 of the
+-- token is stored. Invitations are answered inside the app.
 CREATE TABLE athlete_invites (
     id          BIGSERIAL    PRIMARY KEY,
     trainer_id  VARCHAR(32)  NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -58,10 +60,13 @@ CREATE TABLE athlete_invites (
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
     expires_at  TIMESTAMPTZ  NOT NULL,
     used_at     TIMESTAMPTZ,
-    used_by     VARCHAR(32)  REFERENCES users(id) ON DELETE SET NULL
+    used_by     VARCHAR(32)  REFERENCES users(id) ON DELETE SET NULL,
+    athlete_id  VARCHAR(32)  REFERENCES users(id) ON DELETE CASCADE,  -- existing account, if any
+    rejected_at TIMESTAMPTZ
 );
 
 CREATE INDEX idx_athlete_invites_trainer ON athlete_invites (trainer_id);
+CREATE INDEX idx_athlete_invites_athlete ON athlete_invites (athlete_id);
 
 -- Exercise catalog. Muscle tagging is now an array (primary/secondary) instead
 -- of the single VARCHAR `muscle` column the table originally had — see

@@ -1,10 +1,8 @@
 export const AUTH_LOGIN  = '/api/auth/login';
 export const AUTH_ME     = '/api/auth/me';
 export const AUTH_LOGOUT = '/api/auth/logout';
-export const AUTH_INVITE = '/api/auth/invite';            // GET /:token (public)
-export const AUTH_REGISTER_ATHLETE = '/api/auth/register-athlete';
 export const AUTH_REGISTER       = '/api/auth/register';         // free athlete (public)
-export const AUTH_REGISTER_COACH = '/api/auth/register-coach';   // needs TRAINER_SIGNUP_CODE
+export const AUTH_REGISTER_COACH = '/api/auth/register-coach';
 
 export const EXERCISES      = '/api/exercises';
 export const ROUTINES       = '/api/routines';
@@ -12,6 +10,7 @@ export const SESSIONS       = '/api/sessions';
 export const PLANIFICATIONS = '/api/planifications';
 export const SESSION_LOGS   = '/api/session-logs';
 export const ATHLETES       = '/api/athletes';
+export const INVITATIONS    = '/api/invitations';
 export const USERS_ME       = '/api/users/me';
 export const NOTIFICATIONS  = '/api/notifications';
 export const CHAT           = '/api/chat';

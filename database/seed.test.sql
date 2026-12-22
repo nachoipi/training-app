@@ -8,10 +8,10 @@
 --   test_athlete2  Test Athlete 2  coaches: trainer1 AND trainer2
 --   test_athlete3  Test Free       no coach (free athlete)
 
-INSERT INTO users (id, email, password_hash, role, name, avatar) VALUES
-    ('test_trainer2', 'test_trainer2@fitcore.com', '$2a$10$QvQSeNXOD0th7J6D8dHOIOXN.uK.Yh3XVTvrDPKW/Trgj9eVU7NfO', 'trainer', 'Test Trainer 2', 'T'),
-    ('test_athlete2', 'test_athlete2@fitcore.com', '$2a$10$QvQSeNXOD0th7J6D8dHOIOXN.uK.Yh3XVTvrDPKW/Trgj9eVU7NfO', 'athlete', 'Test Athlete 2', 'T'),
-    ('test_athlete3', 'test_free@fitcore.com',     '$2a$10$QvQSeNXOD0th7J6D8dHOIOXN.uK.Yh3XVTvrDPKW/Trgj9eVU7NfO', 'athlete', 'Test Free',      'F')
+INSERT INTO users (id, email, password_hash, role, name, avatar, username) VALUES
+    ('test_trainer2', 'test_trainer2@fitcore.com', '$2a$10$QvQSeNXOD0th7J6D8dHOIOXN.uK.Yh3XVTvrDPKW/Trgj9eVU7NfO', 'trainer', 'Test Trainer 2', 'T', 'test_trainer2'),
+    ('test_athlete2', 'test_athlete2@fitcore.com', '$2a$10$QvQSeNXOD0th7J6D8dHOIOXN.uK.Yh3XVTvrDPKW/Trgj9eVU7NfO', 'athlete', 'Test Athlete 2', 'T', 'test_athlete2'),
+    ('test_athlete3', 'test_free@fitcore.com',     '$2a$10$QvQSeNXOD0th7J6D8dHOIOXN.uK.Yh3XVTvrDPKW/Trgj9eVU7NfO', 'athlete', 'Test Free',      'F', 'test_free')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO athlete_professionals (athlete_id, professional_id, kind, status) VALUES

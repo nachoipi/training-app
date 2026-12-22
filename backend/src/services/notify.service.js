@@ -1,6 +1,6 @@
-// Builds and stores the in-app notifications for the three bell events
-// (session completed, session reviewed, plan assigned/updated). Called by the
-// sessionLog and planification controllers AFTER their main write. Every
+// Builds and stores the in-app notifications for the bell events
+// (session completed, session reviewed, plan assigned/updated, coach invitation
+// received/answered). Called by the sessionLog, planification and invite code AFTER their main write. Every
 // function swallows its own errors: a notification problem must never make an
 // athlete's session save or a trainer's plan save fail.
 import { NotificationModel } from '../models/notification.model.js';
@@ -50,3 +50,22 @@ export const notifyPlanChange = ({ athleteId, planId, planName, created, changed
         dedupeKey: `plan:${planId}`,
     });
 };
+
+// The athlete's card on Inicio is where they answer; this only points there.
+export const notifyCoachInvite = ({ athleteId, trainerName, inviteId }) =>
+    safeUpsert({
+        userId: athleteId,
+        type: 'coach_invite',
+        title: `${trainerName} te invitó a entrenar`,
+        body: 'Aceptá o rechazá la invitación desde Inicio.',
+        data: { inviteId },
+        dedupeKey: `invite:${inviteId}`,
+    });
+
+export const notifyInviteAnswer = ({ trainerId, athleteName, accepted }) =>
+    safeUpsert({
+        userId: trainerId,
+        type: accepted ? 'invite_accepted' : 'invite_rejected',
+        title: `${athleteName} ${accepted ? 'aceptó' : 'rechazó'} tu invitación`,
+        data: {},
+    });

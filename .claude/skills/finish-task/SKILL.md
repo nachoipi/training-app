@@ -19,6 +19,16 @@ git status
 
 If there are uncommitted changes, go back to the commit phase first.
 
+## Step 1b — Ask to reset the checklist (before any push, merge, PR or branch deletion)
+
+Once manual testing is finished, and **before** pushing, merging, opening a PR or deleting the branch, ask:
+
+> **"Testing is done. Reset `CHECKLIST.html` and leave it blank for the next branch?"**
+
+On yes: overwrite `CHECKLIST.html` with the blank template (generic title `Checklist`, empty
+sections, no branch name) and include it in the commit that gets pushed/merged (ask before committing,
+per CLAUDE.md). On no: leave it as is. Never skip this question.
+
 ## Step 2 — Choose: merge to main OR open a pull request
 
 Ask the user explicitly:

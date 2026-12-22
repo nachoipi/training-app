@@ -1,5 +1,7 @@
+// Login page (athlete / trainer tabs). Accepts an email or a username; athletes
+// then see their pending invitations.
 import React, { useEffect, useState } from 'react';
-import { useLocation, useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { isAuthenticated, login as doLogin } from '../services/authService.js';
 import '../styles/login.css';
 
@@ -46,11 +48,6 @@ const IconUser = () => (
 );
 export default function Login() {
     const navigate = useNavigate();
-    // Where to go after login: back to an invitation page when it sent us here
-    // (only /invite/... paths, so this can't be used as an open redirect).
-    const from = useLocation().state?.from;
-    const afterLogin = typeof from === 'string' && /^\/invite\/[\w-]+$/.test(from) ? from : '/dashboard';
-
     // `role` drives the copy shown on the left panel and the demo credentials hint
     const [role,     setRole]     = useState('athlete');
     const [email,    setEmail]    = useState('');
@@ -71,8 +68,8 @@ export default function Login() {
 
     // Client-side validation before hitting the API — avoids a round trip for obvious errors
     function validate() {
-        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            setError('Ingresá un email válido.');
+        if (!email.trim()) {
+            setError('Ingresá tu email o usuario.');
             return false;
         }
         if (!password || password.length < 6) {
@@ -89,10 +86,12 @@ export default function Login() {
 
         setLoading(true);
         try {
-            await doLogin(email, password);
+            const { user } = await doLogin(email, password);
+            // Athletes see their pending invitations first; trainers go to their panel.
+            const to = user.role === 'athlete' ? '/invitations' : '/dashboard';
             // Show success state briefly so the user gets visual feedback before navigation
             setSuccess(true);
-            setTimeout(() => navigate(afterLogin, { replace: true }), 600);
+            setTimeout(() => navigate(to, { replace: true }), 600);
         } catch (err) {
             setError(err.message || 'Credenciales incorrectas.');
         } finally {
@@ -188,14 +187,14 @@ export default function Login() {
                     <form onSubmit={handleSubmit} noValidate>
                         <div className="form-group">
                             <label className="form-label" htmlFor="email">
-                                {role === 'trainer' ? 'Email profesional' : 'Email'}
+                                Email o usuario
                             </label>
                             <div className="input-wrapper">
                                 <span className="input-icon"><IconMail/></span>
                                 <input
                                     className={`form-input${error ? ' has-error' : ''}`}
-                                    type="email" id="email" autoComplete="email"
-                                    placeholder="tu@correo.com"
+                                    type="text" id="email" autoComplete="username" autoCapitalize="none"
+                                    placeholder="tu@correo.com o usuario"
                                     value={email}
                                     onChange={e => { setEmail(e.target.value); setError(''); }}
                                 />
@@ -242,8 +241,7 @@ export default function Login() {
                         </button>
                     </form>
 
-                    {/* Signup link for the selected tab. The coach page still asks
-                        for the registration code. */}
+                    {/* Signup link for the selected tab. */}
                     <div style={{ textAlign: 'center', marginTop: 20 }}>
                         <Link to={role === 'trainer' ? '/coach-signup' : '/athlete-signup'} className="forgot-link">
                             {role === 'trainer' ? '¿Sos entrenador?' : '¿Sos atleta?'} Creá tu cuenta gratis

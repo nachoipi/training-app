@@ -5,10 +5,15 @@ import { userService } from '../../services/userService.js';
 import { SectionTitle } from '../TopBar/SectionTitle.jsx';
 import { AddAthleteModal } from '../Modals/AddAthleteModal.jsx';
 
-export function AthletesSection({ onShowToast, onOpenAthleteProfile }) {
+const INVITE_STATUS = { pending: 'Invitación pendiente', rejected: 'Rechazada', expired: 'Expirada' };
+
+// Trainer's "Alumnos" screen: linked athletes plus unanswered invitations (with
+// their state and revoke/remove).
+export function AthletesSection({ onShowToast, onOpenAthleteProfile, inboxCount }) {
     const [viewMode, setViewMode] = useState('list');
     const [athletes, setAthletes] = useState([]);
 
+    const [invites, setInvites] = useState([]);
     const [addOpen, setAddOpen] = useState(false);
     // Avoids flashing the empty state before the first response arrives.
     const [loaded, setLoaded] = useState(false);
@@ -18,7 +23,19 @@ export function AthletesSection({ onShowToast, onOpenAthleteProfile }) {
         .catch(err => onShowToast && onShowToast(err.message, 'error'))
         .finally(() => setLoaded(true));
 
-    useEffect(() => { load(); }, []);
+    const loadInvites = () => userService.listInvites()
+        .then(r => setInvites(r.data))
+        .catch(() => {});
+
+    // inboxCount moves when an athlete answers, so the screen updates by itself.
+    useEffect(() => { load(); loadInvites(); }, [inboxCount]);
+
+    async function removeInvite(id) {
+        try {
+            await userService.revokeInvite(id);
+            setInvites(list => list.filter(i => i.id !== id));
+        } catch (err) { onShowToast(err.message, 'error'); }
+    }
 
     const today = new Date().toISOString().slice(0, 10);
     const activeToday = athletes.filter(a => a.lastSession === today).length;
@@ -63,9 +80,9 @@ export function AthletesSection({ onShowToast, onOpenAthleteProfile }) {
                 <StatCard value={totalSessions} label="Sesiones totales" accent="blue" />
             </div>
 
-            {loaded && athletes.length === 0 && (
+            {loaded && athletes.length === 0 && invites.length === 0 && (
                 <div className="empty-state" style={{ textAlign: 'center', padding: '40px 16px', opacity: 0.8 }}>
-                    <p style={{ marginBottom: 12 }}>Todavía no tenés alumnos. Agregá uno con su email o invitalo con un link.</p>
+                    <p style={{ marginBottom: 12 }}>Todavía no tenés alumnos. Invitá uno con su email o usuario.</p>
                     <button className="btn btn-primary" onClick={() => setAddOpen(true)}>+ Agregar Alumno</button>
                 </div>
             )}
@@ -138,10 +155,27 @@ export function AthletesSection({ onShowToast, onOpenAthleteProfile }) {
                     ))}
                 </div>
             )}
+            {invites.length > 0 && (
+                <div className="athletes-list invites-list">
+                    {invites.map(i => (
+                        <div key={i.id} className="invite-row">
+                            <div className="athlete-info">
+                                <div className="athlete-name">{i.label || 'Sin destinatario'}</div>
+                                <span className={`invite-badge ${i.status}`}>{i.status === 'pending' && !i.registered ? 'Registro pendiente' : INVITE_STATUS[i.status]}</span>
+                            </div>
+                            <div className="athlete-row-actions">
+                                <button className="btn btn-light btn-sm" onClick={() => removeInvite(i.id)}>
+                                    {i.status === 'pending' ? 'Revocar' : 'Quitar'}
+                                </button>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
             <AddAthleteModal
                 open={addOpen}
                 onClose={() => setAddOpen(false)}
-                onLinked={load}
+                onInvited={loadInvites}
                 onShowToast={onShowToast}
             />
         </section>

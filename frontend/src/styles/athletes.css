@@ -357,3 +357,16 @@
     flex-shrink: 0; font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
     padding: 2px 8px; border-radius: 999px; background: rgba(74, 222, 128, 0.18); color: #4ade80;
 }
+
+/* Invitation states (Alumnos list) */
+.invite-badge { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 10px; border: 1px solid currentColor; font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+.invite-badge.pending  { color: #f5a623; }
+.invite-badge.rejected { color: #ef5350; }
+.invite-badge.expired  { color: var(--text-muted); }
+.invites-list { margin-top: 12px; }
+.invite-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--bg-card); border: 1px dashed var(--border); border-radius: var(--radius); padding: 12px 16px; }
+.invite-row .athlete-info { min-width: 0; overflow-wrap: anywhere; }
+
+/* Athlete Inicio: a coach invitation waiting for an answer */
+.invitation-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding: 16px; background: var(--bg-card); border: 1px solid var(--border-light); border-radius: var(--radius); }
+.invitation-card-actions { display: flex; gap: 8px; }

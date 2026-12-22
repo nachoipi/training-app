@@ -271,7 +271,11 @@ export default function Dashboard() {
             setSessionLogs(l.data);
         } catch { /* keep what we have */ }
 
-        if (n.type === 'session_completed') {
+        if (n.type === 'coach_invite') {
+            setSection('my-dashboard'); // the invitation card lives there
+        } else if (n.type === 'invite_accepted' || n.type === 'invite_rejected') {
+            setSection('athletes');
+        } else if (n.type === 'session_completed') {
             setSelectedLogKey({ planId, week, dayNumber });
             setSection('session-detail');
         } else if (n.type === 'plan_updated' && week && dayNumber) {
@@ -380,6 +384,8 @@ export default function Dashboard() {
             />
 
             <Main
+                inboxCount={inboxCounts.notifications}
+                onInboxChange={refreshInbox}
                 freeAthlete={freeAthlete}
                 activeSection={activeSection}
                 routines={routines}

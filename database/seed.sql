@@ -8,9 +8,9 @@
 -- NOTE: password_hash is a bcrypt hash of the placeholder password '123456'.
 --       Regenerate per-user before any real deployment.
 
-INSERT INTO users (id, email, password_hash, role, name, avatar) VALUES
-    ('test_trainer1', 'test_trainer@fitcore.com', '$2a$10$QvQSeNXOD0th7J6D8dHOIOXN.uK.Yh3XVTvrDPKW/Trgj9eVU7NfO', 'trainer', 'Test Trainer', 'T'),
-    ('test_athlete1', 'test_athlete@fitcore.com', '$2a$10$QvQSeNXOD0th7J6D8dHOIOXN.uK.Yh3XVTvrDPKW/Trgj9eVU7NfO', 'athlete', 'Test Athlete', 'T')
+INSERT INTO users (id, email, password_hash, role, name, avatar, username) VALUES
+    ('test_trainer1', 'test_trainer@fitcore.com', '$2a$10$QvQSeNXOD0th7J6D8dHOIOXN.uK.Yh3XVTvrDPKW/Trgj9eVU7NfO', 'trainer', 'Test Trainer', 'T', 'test_trainer'),
+    ('test_athlete1', 'test_athlete@fitcore.com', '$2a$10$QvQSeNXOD0th7J6D8dHOIOXN.uK.Yh3XVTvrDPKW/Trgj9eVU7NfO', 'athlete', 'Test Athlete', 'T', 'test_athlete')
 ON CONFLICT (id) DO NOTHING;
 
 -- Link the test athlete to the test trainer (trainer-side queries are scoped

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checklist</title>
+<style>
+  :root{--bg:#0f1115;--card:#181b22;--line:#2a2f3a;--tx:#e8eaf0;--mut:#9aa3b2;--ac:#4ade80}
+  @media (prefers-color-scheme:light){:root{--bg:#f5f6f8;--card:#fff;--line:#dde1e8;--tx:#1b1f27;--mut:#5b6573;--ac:#16a34a}}
+  *{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--tx);padding:16px;max-width:820px;margin-inline:auto}
+  h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:24px 0 8px}
+  .sub{color:var(--mut);font-size:13px}
+  .bar{height:8px;background:var(--line);border-radius:4px;margin:12px 0;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--ac);transition:width .2s}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:8px 0}
+  .card h3{font-size:14px;margin:0 0 6px}
+  label{display:flex;gap:10px;align-items:flex-start;padding:6px 0;cursor:pointer}
+  label input{margin-top:4px;width:18px;height:18px;flex:none;accent-color:var(--ac)}
+  label.done span{color:var(--mut);text-decoration:line-through}
+  .exp{color:var(--mut);font-size:13px;display:block}
+  ul.ch{margin:0;padding-left:20px}ul.ch li{margin:3px 0}
+  code{background:var(--line);padding:1px 5px;border-radius:4px;font-size:13px}
+  button{background:none;border:1px solid var(--line);color:var(--tx);padding:6px 12px;border-radius:8px;cursor:pointer}
+  .it{border-top:1px solid var(--line)}.it:first-of-type{border-top:0}
+  .row{display:flex;align-items:flex-start;gap:6px}.row label{flex:1}
+  .plus{width:30px;height:30px;padding:0;font-size:18px;line-height:1;flex:none;margin-top:4px}
+  .plus.has{background:#f59e0b;border-color:#f59e0b;color:#000}
+  .note{display:none;width:100%;min-height:64px;margin:0 0 8px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+  .note.open{display:block}
+  .tools{margin:8px 0;display:flex;gap:8px;flex-wrap:wrap}
+  .setup{border-left:3px solid #f59e0b}
+</style>
+</head>
+<body>
+<h1>Checklist</h1>
+<div class="sub">Pruebas manuales · cuentas de prueba (clave <code>123456</code>): <code>test_trainer@fitcore.com</code>, <code>test_athlete@fitcore.com</code>, <code>test_trainer2@</code>, <code>test_athlete2@</code>, <code>test_free@</code> (sólo DB local: <code>npm run db:test:reset</code> + <code>npm run dev:test</code>).</div>
+<div class="bar"><i id="bar"></i></div>
+<div class="sub"><span id="count"></span></div>
+<div class="tools"><button id="copy">Copiar feedback (para pegar en el chat)</button><button id="reset">Reiniciar marcas y notas</button></div>
+<div class="sub">Usa el <b>+</b> de cada paso para anotar qué falló o qué cambiar. Las notas se guardan en este navegador.</div>
+
+<h2>Cambios realizados</h2>
+<div class="card"><ul class="ch"></ul></div>
+
+<h2>Pasos de prueba</h2>
+<div id="tests"></div>
+
+<script>
+const KEY='checklist:blank';
+const SECTIONS=[
+ {t:'PENDIENTE (sin implementar): perfil del alumno',items:[
+  ['Abrir el perfil del alumno','Como coach, en la página de planificación del alumno, clic en el avatar y en el nombre.','Se abre una pantalla nueva con los datos del perfil; "Volver" regresa a la planificación.'],
+  ['Botones del perfil','En esa pantalla, mirar abajo a la derecha.','Están "SUSPENDER PLAN" y "DAR DE BAJA".'],
+  ['Suspender plan','Pulsar "SUSPENDER PLAN" y entrar como el atleta.','Ve la planificación, pero no puede entrenar las sesiones futuras.'],
+  ['Dar de baja','Pulsar "DAR DE BAJA" y entrar como el atleta.','Conserva su historial y puede seguir viéndolo.']]}
+];
+const st=JSON.parse(localStorage.getItem(KEY)||'{}');const nt=JSON.parse(localStorage.getItem(KEY+':notes')||'{}');let n=0;
+const root=document.getElementById('tests');
+SECTIONS.forEach((s,si)=>{if(!s.items.length)return;const c=document.createElement('div');c.className='card'+(s.setup?' setup':'');
+ c.innerHTML='<h3>'+s.t+'</h3>'+s.items.map((it,ii)=>{if(!it)return '';const id=si+'-'+ii;n++;
+  const note=nt[id]||'';
+  return '<div class="it" data-id="'+id+'"><div class="row"><label><input type="checkbox" '+(st[id]?'checked':'')+'><span>'+it[0]+'. '+it[1]+'<small class="exp">→ '+it[2]+'</small></span></label><button class="plus'+(note?' has':'')+'" title="Agregar feedback">+</button></div><textarea class="note'+(note?' open':'')+'" placeholder="Feedback / cambio a hacer…">'+note.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</textarea></div>'}).join('');
+ root.appendChild(c)});
+function sync(){const b=[...document.querySelectorAll('#tests input')];const d=b.filter(x=>x.checked).length;
+ b.forEach(x=>x.closest('label').classList.toggle('done',x.checked));
+ document.getElementById('bar').style.width=(d/b.length*100)+'%';document.getElementById('count').textContent=d+' / '+b.length+' pasos';
+ const o={};b.forEach(x=>{if(x.checked)o[x.closest('.it').dataset.id]=1});localStorage.setItem(KEY,JSON.stringify(o))}
+root.addEventListener('change',e=>{if(e.target.type==='checkbox')sync()});
+function saveNotes(){const o={};document.querySelectorAll('.it').forEach(it=>{const v=it.querySelector('.note').value.trim();if(v)o[it.dataset.id]=v;it.querySelector('.plus').classList.toggle('has',!!v)});localStorage.setItem(KEY+':notes',JSON.stringify(o));return o}
+root.addEventListener('input',e=>{if(e.target.classList.contains('note'))saveNotes()});
+root.addEventListener('click',e=>{if(e.target.classList.contains('plus')){const t=e.target.closest('.it').querySelector('.note');t.classList.toggle('open');if(t.classList.contains('open'))t.focus()}});
+document.getElementById('copy').onclick=async()=>{const o=saveNotes();const lines=[];
+ SECTIONS.forEach((s,si)=>s.items.forEach((it,ii)=>{const v=o[si+'-'+ii];if(v)lines.push('- ['+s.t+'] '+it[0]+': '+v)}));
+ const txt='Feedback - '+document.title+'\n'+(lines.join('\n')||'(sin notas)');
+ try{await navigator.clipboard.writeText(txt);alert('Copiado '+lines.length+' nota(s)')}catch(_){prompt('Copia este texto:',txt)}};
+document.getElementById('reset').onclick=()=>{if(!confirm('¿Borrar marcas y notas?'))return;document.querySelectorAll('#tests input').forEach(x=>x.checked=false);document.querySelectorAll('.note').forEach(t=>{t.value='';t.classList.remove('open')});saveNotes();sync()};
+sync();
+</script>
+</body>
+</html>

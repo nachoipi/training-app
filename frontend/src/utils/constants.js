@@ -78,3 +78,7 @@ export const EXERCISE_KIND_SOLID = {
     warmup: '#ef4444', exercise: '#22c55e', cooldown: '#3b82f6', other: '#eab308', mobility: '#a855f7', rest: '#8a8f98',
 };
 export const EXERCISE_KINDS_HIDDEN_IN_PLAN = ['warmup'];
+
+// Same rule as the backend (schemas/auth.schemas.js) and the DB constraint.
+export const USERNAME_RE = /^[a-z0-9._-]{3,30}$/;
+export const USERNAME_HELP = 'El usuario debe tener de 3 a 30 caracteres: letras, números, punto, guion o guion bajo.';
