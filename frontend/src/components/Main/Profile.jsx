@@ -6,6 +6,7 @@ import React, { useEffect, useState } from 'react';
 import { userService } from '../../services/userService.js';
 import { setCurrentUser, setToken, fetchMe } from '../../services/authService.js';
 import { Icon } from '../Icon/index.jsx';
+import { ChangePasswordModal } from '../Modals/ChangePasswordModal.jsx';
 import { USERNAME_RE, USERNAME_HELP } from '../../utils/constants.js';
 
 // Curated emoji grid for the avatar. Matches the DB VARCHAR(8) column and
@@ -25,6 +26,7 @@ export function Profile({ user, onShowToast, onProfileUpdated, theme, onToggleTh
     const [email,  setEmail]  = useState(user?.email  || '');
     const [avatar, setAvatar] = useState(user?.avatar || '');
     const [saving, setSaving] = useState(false);
+    const [pwOpen, setPwOpen] = useState(false);
     const [username, setUsername] = useState('');
     // Read from the API: sessions started before usernames don't have it cached.
     const [savedUsername, setSavedUsername] = useState(user?.username || '');
@@ -216,6 +218,16 @@ export function Profile({ user, onShowToast, onProfileUpdated, theme, onToggleTh
 
                 <div className="profile-prefs-row">
                     <div>
+                        <div className="profile-prefs-label">Contraseña</div>
+                        <div className="profile-prefs-hint">Cambiarla requiere tu contraseña actual</div>
+                    </div>
+                    <button type="button" className="btn btn-secondary" onClick={() => setPwOpen(true)}>
+                        Cambiar contraseña
+                    </button>
+                </div>
+
+                <div className="profile-prefs-row">
+                    <div>
                         <div className="profile-prefs-label">Sesión</div>
                         <div className="profile-prefs-hint">Cerrar sesión en este dispositivo</div>
                     </div>
@@ -228,6 +240,8 @@ export function Profile({ user, onShowToast, onProfileUpdated, theme, onToggleTh
                     </button>
                 </div>
             </div>
+
+            <ChangePasswordModal open={pwOpen} onClose={() => setPwOpen(false)} onShowToast={onShowToast} />
         </section>
     );
 }

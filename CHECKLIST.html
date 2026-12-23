@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Checklist</title>
+<title>Checklist - feat/password-change-student-profile</title>
 <style>
   :root{--bg:#0f1115;--card:#181b22;--line:#2a2f3a;--tx:#e8eaf0;--mut:#9aa3b2;--ac:#4ade80}
   @media (prefers-color-scheme:light){:root{--bg:#f5f6f8;--card:#fff;--line:#dde1e8;--tx:#1b1f27;--mut:#5b6573;--ac:#16a34a}}
@@ -31,7 +31,7 @@
 </style>
 </head>
 <body>
-<h1>Checklist</h1>
+<h1>Checklist - feat/password-change-student-profile</h1>
 <div class="sub">Pruebas manuales · cuentas de prueba (clave <code>123456</code>): <code>test_trainer@fitcore.com</code>, <code>test_athlete@fitcore.com</code>, <code>test_trainer2@</code>, <code>test_athlete2@</code>, <code>test_free@</code> (sólo DB local: <code>npm run db:test:reset</code> + <code>npm run dev:test</code>).</div>
 <div class="bar"><i id="bar"></i></div>
 <div class="sub"><span id="count"></span></div>
@@ -39,19 +39,27 @@
 <div class="sub">Usa el <b>+</b> de cada paso para anotar qué falló o qué cambiar. Las notas se guardan en este navegador.</div>
 
 <h2>Cambios realizados</h2>
-<div class="card"><ul class="ch"></ul></div>
+<div class="card"><ul class="ch"><li><code>PATCH /api/users/me/password</code>: verifica la contraseña actual, límite 5 intentos/15 min, reemite el token.</li><li>Modal «Cambiar contraseña» en Mi Perfil (Preferencias), para atleta y coach.</li><li>Tests unitarios del schema.</li></ul></div>
 
 <h2>Pasos de prueba</h2>
 <div id="tests"></div>
 
 <script>
-const KEY='checklist:blank';
+const KEY='checklist:feat/password-change-student-profile';
 const SECTIONS=[
- {t:'PENDIENTE (sin implementar): perfil del alumno',items:[
-  ['Abrir el perfil del alumno','Como coach, en la página de planificación del alumno, clic en el avatar y en el nombre.','Se abre una pantalla nueva con los datos del perfil; "Volver" regresa a la planificación.'],
-  ['Botones del perfil','En esa pantalla, mirar abajo a la derecha.','Están "SUSPENDER PLAN" y "DAR DE BAJA".'],
-  ['Suspender plan','Pulsar "SUSPENDER PLAN" y entrar como el atleta.','Ve la planificación, pero no puede entrenar las sesiones futuras.'],
-  ['Dar de baja','Pulsar "DAR DE BAJA" y entrar como el atleta.','Conserva su historial y puede seguir viéndolo.']]}
+ {t:'Cambio de contraseña',items:[
+  ['Contraseña actual incorrecta','Como test_athlete@, Mi Perfil → Preferencias → Cambiar contraseña; actual "mala", nueva "nueva-clave-1" ×2.','Error "La contraseña actual no es correcta."; el modal sigue abierto.'],
+  ['Validaciones del modal','Nueva de 5 caracteres; luego nueva y confirmación distintas; luego nueva igual a la actual.','Cada caso muestra su mensaje y no se envía nada.'],
+  ['Cambio correcto','actual 123456, nueva "nueva-clave-1" ×2.','Toast "Contraseña actualizada", el modal se cierra y la sesión sigue activa (navegar y recargar).'],
+  ['Login con la nueva','Cerrar sesión; entrar con 123456 y luego con nueva-clave-1.','123456 falla; nueva-clave-1 entra.'],
+  ['Restaurar','Volver a cambiarla a 12345678 (actual nueva-clave-1). 123456 ya no sirve como nueva: mínimo 8 caracteres. Para volver a 123456 hay que correr npm run db:test:reset.','Funciona; login con 12345678.'],
+  ['Coach','Repetir el cambio correcto con test_trainer@ (actual 123456) y restaurar a 12345678.','Igual que para el atleta.'],
+  ['Límite de intentos','Hacer este paso al final. El límite es de 5 envíos por IP en una ventana de 15 minutos, y cuenta todos los envíos (también los correctos), así que los pasos anteriores ya cuentan. Enviar el formulario con una actual incorrecta hasta pasar los 5.','El envío que supera los 5 responde "Demasiados intentos. Probá de nuevo en unos minutos.". Pasados 15 minutos desde el primer envío de la ventana, vuelve a funcionar con normalidad.'],
+  ['Campos vacíos / reabrir','Abrir el modal, escribir algo, cerrar y reabrir.','Los campos vuelven vacíos; el botón está deshabilitado con campos vacíos.']]},
+ {t:'Regresión',items:[
+  ['Editar perfil','Cambiar nombre y avatar en Mi Perfil.','Se guarda como antes.'],
+  ['Login y logout','Cerrar sesión y entrar con email y con usuario.','Funciona.'],
+  ['Tema','Alternar modo claro/oscuro.','Funciona.']]}
 ];
 const st=JSON.parse(localStorage.getItem(KEY)||'{}');const nt=JSON.parse(localStorage.getItem(KEY+':notes')||'{}');let n=0;
 const root=document.getElementById('tests');

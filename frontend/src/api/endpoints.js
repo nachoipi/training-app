@@ -12,6 +12,7 @@ export const SESSION_LOGS   = '/api/session-logs';
 export const ATHLETES       = '/api/athletes';
 export const INVITATIONS    = '/api/invitations';
 export const USERS_ME       = '/api/users/me';
+export const USERS_ME_PASSWORD = '/api/users/me/password';
 export const NOTIFICATIONS  = '/api/notifications';
 export const CHAT           = '/api/chat';
 export const INBOX          = '/api/inbox';

@@ -3,7 +3,7 @@
 // edits go through updateMe — the backend returns a fresh JWT so the caller
 // must persist both the new user blob and the new token (see authService).
 import { apiFetch } from '../api/httpClient.js';
-import { ATHLETES, INVITATIONS, USERS_ME } from '../api/endpoints.js';
+import { ATHLETES, INVITATIONS, USERS_ME, USERS_ME_PASSWORD } from '../api/endpoints.js';
 
 export const userService = {
     listAthletes: () => apiFetch(ATHLETES),
@@ -26,5 +26,13 @@ export const userService = {
         apiFetch(USERS_ME, {
             method: 'PATCH',
             body: JSON.stringify(payload),
+        }),
+
+    // Change the password (verifies the current one). Returns { message, token };
+    // the caller stores the fresh token (see authService.setToken).
+    changePassword: (currentPassword, newPassword) =>
+        apiFetch(USERS_ME_PASSWORD, {
+            method: 'PATCH',
+            body: JSON.stringify({ currentPassword, newPassword }),
         }),
 };

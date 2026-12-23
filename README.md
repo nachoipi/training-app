@@ -135,6 +135,11 @@ Workflow order: **start-task → investigate → plan → testing → commit →
 
 ## Changelog
 
+### 2026-12-22 (password change)
+- **Added**: "Cambiar contraseña" in Mi Perfil → Preferencias (athlete and coach): current password, new password (8–72 characters, different from the current one) and confirmation.
+- **Added**: `PATCH /api/users/me/password` (verifies the current password, 5 attempts per 15 min per IP, returns a fresh token for the device). No DB migration. Tokens on other devices stay valid until they expire.
+- **Added**: unit tests for the password schema (`backend/src/schemas/auth.schemas.test.js`, run by `npm test`).
+
 ### 2026-12-19 (invitations and usernames)
 - **Changed**: "+ Agregar Alumno" is one field (email or username). Every invite must be accepted or rejected by the athlete (from Inicio). Alumnos shows each unanswered invite as Invitación pendiente / Registro pendiente (email with no account yet) / Rechazada / Expirada with "Revocar" / "Quitar". No link is handed out: the athlete sees a full-screen invitation right after logging in, or after creating an account with the invited email. A pending invite can't be sent twice.
 - **Added**: usernames (signup, "Mi Perfil"); login accepts email or username. `GET /api/invitations`, `POST /api/invitations/:id/accept|reject`.

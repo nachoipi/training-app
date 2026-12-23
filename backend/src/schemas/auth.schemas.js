@@ -41,6 +41,16 @@ export const updateMeSchema = z.object({
     avatar: z.string().trim().max(8, 'Avatar inválido (máx 8 caracteres).').optional().default(''),
 });
 
+// PATCH /api/users/me/password. The confirmation field is checked in the UI only;
+// the server needs the current password (re-authentication) and the new one.
+export const changePasswordSchema = z.strictObject({
+    currentPassword: z.string({ error: 'Ingresá tu contraseña actual.' }).min(1, 'Ingresá tu contraseña actual.').max(72, 'La contraseña actual no es correcta.'),
+    newPassword,
+}).refine(d => d.currentPassword !== d.newPassword, {
+    message: 'La nueva contraseña debe ser distinta de la actual.',
+    path: ['newPassword'],
+});
+
 // POST /api/athletes/invites: one field, an email or a username.
 export const inviteSchema = z.object({
     identifier: z.string({ error: 'Ingresá un email o un usuario.' }).trim().min(1, 'Ingresá un email o un usuario.').max(255, 'Dato demasiado largo.'),
