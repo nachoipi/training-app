@@ -39,7 +39,8 @@ git branch --show-current
 
 ## Step 3 — Create the manual-testing checklist
 
-Overwrite `CHECKLIST.html` (project root, same level as `TODO.html`) with a fresh checklist for this branch.
+Overwrite (or create) `CHECKLIST.html` (project root) with a fresh checklist for this branch. The file is
+gitignored: it lives only on this machine and is never committed.
 One file, reused by every branch: it is reset to blank when the branch ends (see `finish-task`).
 
 Requirements:

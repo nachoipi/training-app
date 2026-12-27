@@ -12,3 +12,8 @@ build/
 
 # Local-only data copies (real exercises dump for fitcore_test)
 database/local/
+
+# Per-branch manual-testing checklist (local only, see the task skills)
+CHECKLIST.html
+# Local task board (kept on disk, not in the repo)
+TODO.html

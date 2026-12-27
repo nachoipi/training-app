@@ -26,8 +26,8 @@ Once manual testing is finished, and **before** pushing, merging, opening a PR o
 > **"Testing is done. Reset `CHECKLIST.html` and leave it blank for the next branch?"**
 
 On yes: overwrite `CHECKLIST.html` with the blank template (generic title `Checklist`, empty
-sections, no branch name) and include it in the commit that gets pushed/merged (ask before committing,
-per CLAUDE.md). On no: leave it as is. Never skip this question.
+sections, no branch name). The file is gitignored (local only), so the reset is never committed or
+pushed. On no: leave it as is. Never skip this question.
 
 ## Step 2 — Choose: merge to main OR open a pull request
 
