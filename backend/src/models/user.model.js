@@ -88,6 +88,23 @@ export const UserModel = {
         return rows[0] || null;
     },
 
+    // Password hash for the re-authentication step of a password change. Kept
+    // out of findById on purpose so the hash never travels with ordinary reads.
+    findPasswordHash: async (id) => {
+        const rows = await query(`SELECT password_hash FROM users WHERE id = $1 LIMIT 1`, [id]);
+        return rows[0]?.password_hash ?? null;
+    },
+
+    // Stores an already-hashed password. The caller hashes (bcrypt) so the
+    // plain text never reaches the data layer.
+    updatePassword: async (id, passwordHash) => {
+        const rows = await query(
+            `UPDATE users SET password_hash = $2 WHERE id = $1 RETURNING id`,
+            [id, passwordHash]
+        );
+        return rows.length > 0;
+    },
+
     // Only the athletes actively linked to this trainer.
     findAthletes: async (trainerId) => {
         return query(

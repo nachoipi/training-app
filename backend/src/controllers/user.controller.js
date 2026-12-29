@@ -1,8 +1,9 @@
-// User-self controller. Owns PATCH /api/users/me — updates the authenticated
-// user's own profile fields (name, email, username, avatar). Password changes and
-// session issuance live in auth.controller.js; this file deliberately re-uses
+// User-self controller. Owns PATCH /api/users/me (profile fields: name, email,
+// username, avatar) and PATCH /api/users/me/password (password change with
+// verification of the current one). Login/signup live in auth.controller.js; this file deliberately re-uses
 // createToken so an email/name/avatar update produces a fresh JWT with
 // up-to-date claims (Option 2 in the plan).
+import bcrypt from 'bcryptjs';
 import { UserModel } from '../models/user.model.js';
 import { createToken } from '../services/auth.service.js';
 
@@ -34,5 +35,27 @@ export const updateMe = async (req, res, next) => {
         const token = createToken(updated);
 
         res.json({ user: updated, token });
+    } catch (err) { next(err); }
+};
+
+// PATCH /api/users/me/password — change the caller's password. Re-authenticates
+// with the current password first (a stolen session token alone is not enough to
+// take over the account) and answers 400, not 401, so the frontend does not
+// mistake a typo for an expired session. Existing JWTs stay valid until they
+// expire (no token versioning); we re-issue one for this device.
+export const changePassword = async (req, res, next) => {
+    try {
+        const { currentPassword, newPassword } = req.body;
+        const hash = await UserModel.findPasswordHash(req.user.userId);
+        if (!hash) return res.status(404).json({ error: 'Usuario no encontrado.' });
+
+        if (!(await bcrypt.compare(currentPassword, hash))) {
+            return res.status(400).json({ error: 'La contraseña actual no es correcta.' });
+        }
+
+        await UserModel.updatePassword(req.user.userId, await bcrypt.hash(newPassword, 10));
+
+        const user = await UserModel.findById(req.user.userId);
+        res.json({ message: 'Contraseña actualizada.', token: createToken(user) });
     } catch (err) { next(err); }
 };

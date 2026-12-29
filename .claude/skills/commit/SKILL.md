@@ -65,7 +65,8 @@ next step.
 ## Step 2b — Keep `CHECKLIST.html` in sync
 
 If the commit changes behaviour (new feature, fix, changed copy/flow), update `CHECKLIST.html`
-(*Cambios realizados* + the matching *Pasos de prueba*) in the same commit. Docs-only or
+(*Cambios realizados* + the matching *Pasos de prueba*). The file is gitignored (local only), so it is
+never staged or committed: just keep it up to date on disk. Docs-only or
 refactor-only commits with no visible effect need no checklist edit. Never tick boxes for the user.
 
 ## Step 3 — Stage the relevant files
